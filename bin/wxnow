@@ -81,7 +81,9 @@ main() {
         set -- $ll
         pt=$(curl -fsSL -A "$UA" "https://api.weather.gov/points/$1,$2") || warn "No NWS station for $1,$2 (US only)"
         stations=$(sed -n 's/.*"observationStations": *"\(.*\)".*/\1/p' <<<"$pt")
-        mapfile -t ids < <(curl -fsSL -A "$UA" "$stations" | sed -n 's/.*"stationIdentifier": *"\([^"]*\)".*/\1/p' | head -5)
+        # no <(...): iSH has no /dev/fd
+        st=$(curl -fsSL -A "$UA" "$stations" | sed -n 's/.*"stationIdentifier": *"\([^"]*\)".*/\1/p' | head -5)
+        [[ -n $st ]] && mapfile -t ids <<<"$st"
     fi
     ((${#ids[@]})) || warn "No observation stations found"
 

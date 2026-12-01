@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Search the git log or compare commits in fzf (dotfiles repo outside a git repo)
+
+# shellcheck disable=SC2016
+source "$(dirname "$0")/common.sh"
+
+usage() {
+    cat <<EOF
+$(B NAME)
+    $(B fzf-git) - Search the git log or compare commits with fzf
+
+$(B SYNOPSIS)
+    $(B "fzf-git [-h] [-d]") [$(U git-log-args)...]
+
+$(B DESCRIPTION)
+    Lists commits as a graph in $(B fzf) and previews the highlighted commit.
+    With $(B -d), Tab selects commits: two selected show their diff, one shows
+    that commit. Inside a git repo it uses that repo; elsewhere it uses the
+    bare $(I ~/.dotfiles) repo.
+
+$(B OPTIONS)
+    $(B -h)             Show this help message
+
+    $(B -d)             Compare mode: multi-select commits to diff
+
+    [$(U git-log-args)]  Passed to $(B git log) $(I '(default: none)')
+
+$(B EXAMPLES)
+    Search the history
+
+        fzf-git
+
+    Compare two commits from the last week
+
+        fzf-git -d --since=1.week
+
+EOF
+}
+
+compare=0
+while (($#)); do
+    case $1 in
+    -h)
+        usage
+        exit 0
+        ;;
+    -d)
+        compare=1
+        shift
+        ;;
+    --)
+        shift
+        break
+        ;;
+    *) break ;;
+    esac
+done
+
+git rev-parse --git-dir >/dev/null 2>&1 || export GIT_DIR=$HOME/.dotfiles GIT_WORK_TREE=$HOME
+
+log() {
+    git log --color=always \
+        --pretty=format:"%C(bold green)%ad%C(reset) %C(auto)%h%d %s" --date=short --graph "$@"
+}
+
+if ((compare)); then
+    log "$@" |
+        fzf --ansi --style full --multi --tmux center,90%,90% \
+            --input-label="Compare Diffs (Tab to select)" \
+            --preview '
+                hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")
+                n=$(printf "%s\n" "$hashes" | grep -c .)
+                a=$(printf "%s\n" "$hashes" | sed -n 1p)
+                b=$(printf "%s\n" "$hashes" | sed -n 2p)
+                if [ "$n" = 2 ]; then
+                    git diff --color=always --src-prefix="$a/" --dst-prefix="$b/" "$a" "$b"
+                elif [ "$n" = 1 ]; then
+                    git show --color=always "$a"
+                else
+                    echo "Select 1 or 2 commits (Tab to multi-select)"
+                fi
+            '
+else
+    log "$@" |
+        fzf --ansi --style full --tmux center,90%,90% \
+            --input-label="Search Commit" \
+            --preview '
+                hash=$(echo {} | grep -oE "[a-f0-9]{7,}" | head -1)
+                [ -n "$hash" ] && git show --color=always "$hash"
+            '
+fi

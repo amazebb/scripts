@@ -89,6 +89,7 @@ export NNN_FIFO
 
 export NNN_PLUG='p:preview-tui;f:fzplug;z:bb-z;a:autojump;r:bb-rex'
 export NNN_TRASH=trash # x trashes via macOS /usr/bin/trash; X still deletes
+export NNN_PREVIEWBG='#fffffe,#0e1118' # Rex preview background (light,dark), one step off merino
 
 # Default: nnn in this terminal; preview-tui uses Ghostty AppleScript
 # (or kitty/wezterm). -t / N3_TMUX=1 wraps nnn in tmux instead.

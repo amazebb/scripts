@@ -103,8 +103,8 @@ while read -r script; do
     fi
     B+=("$shell")
 
-    # Extract the first comment or docstring line (ignoring shebang and # vim:)
-    desc=$(grep -v -E '^#(!| ?vim:)' "$script" | head -n 1 | sed -E "s/^# *//; /^(\"\"\"|''')/ { s/^.{3} *//; s/(\"\"\"|''')\$//; }")
+    # Extract the first comment or docstring line (ignoring shebang, # vim: and # shellcheck)
+    desc=$(grep -v -E '^#(!| ?vim:| ?shellcheck )' "$script" | head -n 1 | sed -E "s/^# *//; /^(\"\"\"|''')/ { s/^.{3} *//; s/(\"\"\"|''')\$//; }")
 
     # If no description found, use a placeholder
     desc=${desc:-"No description"}

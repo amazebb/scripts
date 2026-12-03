@@ -69,7 +69,7 @@ END {
             if (("gust", e) in q && q["gust", e] + 0 > gu[i]) gu[i] = q["gust", e] + 0
             if (("hum", e) in q) { h = q["hum", e] + 0; if (h < hmin) hmin = h; if (h > hmax) hmax = h }
         }
-        ra[i] /= si ? 1 : 25.4; sn[i] /= si ? 1 : 25.4; gu[i] /= si ? 1 : 1.609344
+        ra[i] /= (si ? 1 : 25.4); sn[i] /= (si ? 1 : 25.4); gu[i] /= (si ? 1 : 1.609344)
         hasdv[i] = 1
         if (hmin == 1e9) { hlo[i] = hhi[i] = 0; if (metric == "hl" || metric == "hh") hasdv[i] = 0; hl[i] = hh[i] = "-" }
         else { hlo[i] = hmin; hhi[i] = hmax; hl[i] = sprintf("%.0f%%", hmin); hh[i] = sprintf("%.0f%%", hmax) }
@@ -78,8 +78,8 @@ END {
         printf "\033[4G%-11s %5s %5s %5s %8s %8s %4s %4s %4s  %-16s %s\n", "DAY", "HIGH", "LOW", "RAIN", si ? "AMT(mm)" : "AMT(in)", si ? "SNOW(mm)" : "SNOW(in)", "HL", "HH", "GUST", "WIND", "SKY"
         for (i = 1; i <= m; i++)
             printf "%s\033[4G%-11s %5s %5s %4d%% %8s %8s %4s %4s %4.0f  %-16s %s\n", em[i], wday[i] " " dlab[i],
-                hasday[i] ? sprintf("%.0f°%s", conv(hi[i]), u) : "-", haslo[i] ? sprintf("%.0f°%s", conv(lo[i]), u) : "-", rain[i],
-                sprintf(si ? "%.1f" : "%.2f", ra[i]), sn[i] >= (si ? 0.5 : 0.05) ? sprintf("%.1f", sn[i]) : "-", hl[i], hh[i], gu[i], wnd[i], sky[i]
+                hasday[i] ? sprintf("%3.0f°%s", conv(hi[i]), u) : "-", haslo[i] ? sprintf("%3.0f°%s", conv(lo[i]), u) : "-", rain[i],
+                sprintf(si ? "%.1f" : "%.2f", ra[i]), (sn[i] >= (si ? 0.5 : 0.05) ? sprintf("%.1f", sn[i]) : "-"), hl[i], hh[i], gu[i], wnd[i], sky[i]
         exit
     }
     # chart: high and low temperature on the left axis, the chosen daily metric on the right

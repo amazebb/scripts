@@ -12,7 +12,7 @@ function arrow(d,    ar) { split("↑ ↗ → ↘ ↓ ↙ ← ↖", ar, " "); re
 END {
     tu = si ? "C" : "F"
     desc = top["textDescription"]; day = top["icon"] ~ /\/day\//
-    printf "%s\033[4G%s\n", emoji(desc, day), desc != "" ? desc : "No description"
+    printf "%s\033[4G%s\n", emoji(desc, day), (desc != "" ? desc : "No description")
     feels = num("heatIndex") ? v["heatIndex"] : num("windChill") ? v["windChill"] : v["temperature"]
     printf "Temperature   %.0f°%s    Feels like %.0f°%s\n", f(v["temperature"]), tu, f(feels), tu
     if (num("dewpoint") || num("relativeHumidity")) {
@@ -29,7 +29,7 @@ END {
         printf "Wind          %s\n", wind
     } else printf "Wind          -\n"
     p = num("seaLevelPressure") ? v["seaLevelPressure"] : num("barometricPressure") ? v["barometricPressure"] : ""
-    printf "Pressure      %s", p == "" ? "-" : si ? sprintf("%.0f hPa", p / 100) : sprintf("%.2f inHg", p / 3386.389)
+    printf "Pressure      %s", (p == "" ? "-" : si ? sprintf("%.0f hPa", p / 100) : sprintf("%.2f inHg", p / 3386.389))
     printf "    Visibility %s\n", num("visibility") ? (si ? sprintf("%.1f km", v["visibility"] / 1000) : sprintf("%.1f mi", v["visibility"] / 1609.344)) : "-"
     if (num("precipitationLastHour"))
         printf "Rain last hr  %s\n", si ? sprintf("%.1f mm", v["precipitationLastHour"]) : sprintf("%.2f in", v["precipitationLastHour"] / 25.4)

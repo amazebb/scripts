@@ -51,6 +51,16 @@ list_scripts_awk_suffix() {
   [[ $out == *bash* && $out != *awk* ]]
 }
 
+# docstring quotes are stripped from the description
+list_scripts_docstring() {
+  local d=$TMP/py-tools
+  mkdir -p "$d"
+  printf '#!/usr/bin/env python3\n"""Serve things."""\n' >"$d/demo"
+  local out
+  out=$("$BIN/list-scripts" "$d" 2>&1)
+  [[ $out == *"Serve things."* && $out != *'"'* ]]
+}
+
 t "disk-useage -e excludes every pattern" du_excludes_all
 t "disk-useage -d prints no stray value" du_no_stray_value
 t "_pre-rg ignores the filename when sniffing" pre_rg_uses_content_type
@@ -62,5 +72,6 @@ fi
 # list-scripts uses BSD find -depth 1
 if darwin list-scripts && need list-scripts column; then
   t "list-scripts matches .awk only as a suffix" list_scripts_awk_suffix
+  t "list-scripts strips docstring quotes" list_scripts_docstring
 fi
 exit $FAILED

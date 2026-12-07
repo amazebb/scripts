@@ -72,7 +72,7 @@ toggle='ctrl-p:transform:
 if ((compare)); then
     log "$@" |
         fzf --ansi --style full --multi --tmux center,90%,90% \
-            --preview-label=" stat " --bind "$toggle" \
+            --preview-label=" stat " --bind "$toggle" --header="Ctrl-P: toggle stat/diff" \
             --input-label="Compare Diffs (Tab to select)" \
             --preview '
                 mode=--stat
@@ -93,7 +93,7 @@ if ((compare)); then
 else
     log "$@" |
         fzf --ansi --style full --tmux center,90%,90% \
-            --preview-label=" stat " --bind "$toggle" \
+            --preview-label=" stat " --bind "$toggle" --header="Ctrl-P: toggle stat/diff" \
             --input-label="Search Commit" \
             --preview '
                 mode=--stat

@@ -117,7 +117,7 @@ export FZF_GIT_PICK='
 log "$@" |
     fzf --ansi --style full --multi=2 --tmux center,90%,90% \
         --preview-label=" stat " --bind "$toggle" --header="$FZF_GIT_HEADER" --bind "$limit" \
-        --input-label="Search Commit" \
+        --input-label="Search Commit${NNN_PIPE:+ · n3}" \
         --bind 'enter:execute:
             hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")
             eval "$FZF_GIT_PICK"

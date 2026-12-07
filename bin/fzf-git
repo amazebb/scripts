@@ -15,7 +15,8 @@ $(B SYNOPSIS)
 $(B DESCRIPTION)
     Lists commits as a graph in $(B fzf) and previews the highlighted commit's
     message and diffstat. $(B Ctrl-P) toggles between the diffstat and the full
-    diff. With $(B -d), Tab selects commits: two selected show their diff, one
+    diff. $(B Enter) opens the diff in git's pager; quitting the pager returns
+    to the list, and $(B Esc) leaves it. With $(B -d), Tab selects commits: two selected show their diff, one
     shows that commit. Inside a git repo it uses that repo; elsewhere it uses the
     bare $(I ~/.dotfiles) repo.
 
@@ -72,8 +73,17 @@ toggle='ctrl-p:transform:
 if ((compare)); then
     log "$@" |
         fzf --ansi --style full --multi --tmux center,90%,90% \
-            --preview-label=" stat " --bind "$toggle" --header="Ctrl-P: toggle stat/diff" \
+            --preview-label=" stat " --bind "$toggle" --header="Enter: open diff | Ctrl-P: toggle stat/diff" \
             --input-label="Compare Diffs (Tab to select)" \
+            --bind 'enter:execute:
+                hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")
+                a=$(printf "%s\n" "$hashes" | sed -n 1p)
+                b=$(printf "%s\n" "$hashes" | sed -n 2p)
+                case $(printf "%s\n" "$hashes" | grep -c .) in
+                1) git show "$a" ;;
+                2) git diff "$a" "$b" ;;
+                esac
+            ' \
             --preview '
                 mode=--stat
                 [ "$FZF_PREVIEW_LABEL" = " diff " ] && mode=--patch
@@ -93,8 +103,12 @@ if ((compare)); then
 else
     log "$@" |
         fzf --ansi --style full --tmux center,90%,90% \
-            --preview-label=" stat " --bind "$toggle" --header="Ctrl-P: toggle stat/diff" \
+            --preview-label=" stat " --bind "$toggle" --header="Enter: open diff | Ctrl-P: toggle stat/diff" \
             --input-label="Search Commit" \
+            --bind 'enter:execute:
+                hash=$(echo {} | grep -oE "[a-f0-9]{7,}" | head -1)
+                [ -n "$hash" ] && git show "$hash"
+            ' \
             --preview '
                 mode=--stat
                 [ "$FZF_PREVIEW_LABEL" = " diff " ] && mode=--patch

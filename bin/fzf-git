@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Search the git log or compare commits in fzf (dotfiles repo outside a git repo)
+# Search the git log or compare two commits in fzf (dotfiles repo outside a git repo)
 
 # shellcheck disable=SC2016
 source "$(dirname "$0")/common.sh"
@@ -10,20 +10,19 @@ $(B NAME)
     $(B fzf-git) - Search the git log or compare commits with fzf
 
 $(B SYNOPSIS)
-    $(B "fzf-git [-h] [-d]") [$(U git-log-args)...]
+    $(B "fzf-git [-h]") [$(U git-log-args)...]
 
 $(B DESCRIPTION)
     Lists commits as a graph in $(B fzf) and previews the highlighted commit's
     message and diffstat. $(B Ctrl-P) toggles between the diffstat and the full
-    diff. $(B Enter) opens the diff in git's pager; quitting the pager returns
-    to the list, and $(B Esc) leaves it. With $(B -d), Tab selects commits: two selected show their diff, one
-    shows that commit. Inside a git repo it uses that repo; elsewhere it uses the
-    bare $(I ~/.dotfiles) repo.
+    diff. $(B Tab) selects up to two commits: two show the diff from the older to
+    the newer.
+    $(B Enter) opens the diff in git's pager; quitting the pager returns to the
+    list, and $(B Esc) leaves it. Inside a git repo it uses that repo; elsewhere
+    it uses the bare $(I ~/.dotfiles) repo.
 
 $(B OPTIONS)
     $(B -h)             Show this help message
-
-    $(B -d)             Compare mode: multi-select commits to diff
 
     [$(U git-log-args)]  Passed to $(B git log) $(I '(default: none)')
 
@@ -32,23 +31,18 @@ $(B EXAMPLES)
 
         fzf-git
 
-    Compare two commits from the last week
+    Search the last week
 
-        fzf-git -d --since=1.week
+        fzf-git --since=1.week
 
 EOF
 }
 
-compare=0
 while (($#)); do
     case $1 in
     -h)
         usage
         exit 0
-        ;;
-    -d)
-        compare=1
-        shift
         ;;
     --)
         shift
@@ -70,49 +64,39 @@ toggle='ctrl-p:transform:
     if [ "$FZF_PREVIEW_LABEL" = " diff " ]; then label=stat; else label=diff; fi
     echo "change-preview-label( $label )+refresh-preview"'
 
-if ((compare)); then
-    log "$@" |
-        fzf --ansi --style full --multi --tmux center,90%,90% \
-            --preview-label=" stat " --bind "$toggle" --header="Enter: open diff | Ctrl-P: toggle stat/diff" \
-            --input-label="Compare Diffs (Tab to select)" \
-            --bind 'enter:execute:
-                hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")
-                a=$(printf "%s\n" "$hashes" | sed -n 1p)
-                b=$(printf "%s\n" "$hashes" | sed -n 2p)
-                case $(printf "%s\n" "$hashes" | grep -c .) in
-                1) git show "$a" ;;
-                2) git diff "$a" "$b" ;;
-                esac
-            ' \
-            --preview '
-                mode=--stat
-                [ "$FZF_PREVIEW_LABEL" = " diff " ] && mode=--patch
-                hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")
-                n=$(printf "%s\n" "$hashes" | grep -c .)
-                a=$(printf "%s\n" "$hashes" | sed -n 1p)
-                b=$(printf "%s\n" "$hashes" | sed -n 2p)
-                if [ "$n" = 2 ]; then
-                    [ "$mode" = --stat ] && git show -s --color=always "$a" "$b" && echo
-                    git diff "$mode" --color=always --src-prefix="$a/" --dst-prefix="$b/" "$a" "$b"
-                elif [ "$n" = 1 ]; then
-                    git show "$mode" --color=always "$a"
-                else
-                    echo "Select 1 or 2 commits (Tab to multi-select)"
-                fi
-            '
-else
-    log "$@" |
-        fzf --ansi --style full --tmux center,90%,90% \
-            --preview-label=" stat " --bind "$toggle" --header="Enter: open diff | Ctrl-P: toggle stat/diff" \
-            --input-label="Search Commit" \
-            --bind 'enter:execute:
-                hash=$(echo {} | grep -oE "[a-f0-9]{7,}" | head -1)
-                [ -n "$hash" ] && git show "$hash"
-            ' \
-            --preview '
-                mode=--stat
-                [ "$FZF_PREVIEW_LABEL" = " diff " ] && mode=--patch
-                hash=$(echo {} | grep -oE "[a-f0-9]{7,}" | head -1)
-                [ -n "$hash" ] && git show "$mode" --color=always "$hash"
-            '
-fi
+# Eval'd by the preview and Enter commands: sets a and b, older first.
+export FZF_GIT_PICK='
+    a=$(printf "%s\n" "$hashes" | sed -n 1p)
+    b=$(printf "%s\n" "$hashes" | sed -n 2p)
+    if [ -n "$b" ] && { git merge-base --is-ancestor "$b" "$a" ||
+        { ! git merge-base --is-ancestor "$a" "$b" &&
+            [ "$(git show -s --format=%ct "$a")" -gt "$(git show -s --format=%ct "$b")" ]; }; }; then
+        t=$a a=$b b=$t
+    fi
+'
+
+log "$@" |
+    fzf --ansi --style full --multi=2 --tmux center,90%,90% \
+        --preview-label=" stat " --bind "$toggle" --header="Tab: pick two | Enter: open diff | Ctrl-P: toggle stat/diff" \
+        --input-label="Search Commit" \
+        --bind 'enter:execute:
+            hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")
+            eval "$FZF_GIT_PICK"
+            case $(printf "%s\n" "$hashes" | grep -c .) in
+            1) git show "$a" ;;
+            2) git diff --src-prefix="$a/" --dst-prefix="$b/" "$a" "$b" ;;
+            esac
+        ' \
+        --preview '
+            mode=--stat
+            [ "$FZF_PREVIEW_LABEL" = " diff " ] && mode=--patch
+            hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")
+            n=$(printf "%s\n" "$hashes" | grep -c .)
+            eval "$FZF_GIT_PICK"
+            if [ "$n" = 2 ]; then
+                [ "$mode" = --stat ] && git show -s --color=always "$a" "$b" && echo
+                git diff "$mode" --color=always --src-prefix="$a/" --dst-prefix="$b/" "$a" "$b"
+            elif [ "$n" = 1 ]; then
+                git show "$mode" --color=always "$a"
+            fi
+        '

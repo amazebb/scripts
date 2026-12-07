@@ -13,9 +13,10 @@ $(B SYNOPSIS)
     $(B "fzf-git [-h] [-d]") [$(U git-log-args)...]
 
 $(B DESCRIPTION)
-    Lists commits as a graph in $(B fzf) and previews the highlighted commit.
-    With $(B -d), Tab selects commits: two selected show their diff, one shows
-    that commit. Inside a git repo it uses that repo; elsewhere it uses the
+    Lists commits as a graph in $(B fzf) and previews the highlighted commit's
+    message and diffstat. $(B Ctrl-P) toggles between the diffstat and the full
+    diff. With $(B -d), Tab selects commits: two selected show their diff, one
+    shows that commit. Inside a git repo it uses that repo; elsewhere it uses the
     bare $(I ~/.dotfiles) repo.
 
 $(B OPTIONS)
@@ -63,19 +64,28 @@ log() {
         --pretty=format:"%C(bold green)%ad%C(reset) %C(auto)%h%d %s" --date=short --graph "$@"
 }
 
+# The preview label holds the toggle state.
+toggle='ctrl-p:transform:
+    if [ "$FZF_PREVIEW_LABEL" = " diff " ]; then label=stat; else label=diff; fi
+    echo "change-preview-label( $label )+refresh-preview"'
+
 if ((compare)); then
     log "$@" |
         fzf --ansi --style full --multi --tmux center,90%,90% \
+            --preview-label=" stat " --bind "$toggle" \
             --input-label="Compare Diffs (Tab to select)" \
             --preview '
+                mode=--stat
+                [ "$FZF_PREVIEW_LABEL" = " diff " ] && mode=--patch
                 hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")
                 n=$(printf "%s\n" "$hashes" | grep -c .)
                 a=$(printf "%s\n" "$hashes" | sed -n 1p)
                 b=$(printf "%s\n" "$hashes" | sed -n 2p)
                 if [ "$n" = 2 ]; then
-                    git diff --color=always --src-prefix="$a/" --dst-prefix="$b/" "$a" "$b"
+                    [ "$mode" = --stat ] && git show -s --color=always "$a" "$b" && echo
+                    git diff "$mode" --color=always --src-prefix="$a/" --dst-prefix="$b/" "$a" "$b"
                 elif [ "$n" = 1 ]; then
-                    git show --color=always "$a"
+                    git show "$mode" --color=always "$a"
                 else
                     echo "Select 1 or 2 commits (Tab to multi-select)"
                 fi
@@ -83,9 +93,12 @@ if ((compare)); then
 else
     log "$@" |
         fzf --ansi --style full --tmux center,90%,90% \
+            --preview-label=" stat " --bind "$toggle" \
             --input-label="Search Commit" \
             --preview '
+                mode=--stat
+                [ "$FZF_PREVIEW_LABEL" = " diff " ] && mode=--patch
                 hash=$(echo {} | grep -oE "[a-f0-9]{7,}" | head -1)
-                [ -n "$hash" ] && git show --color=always "$hash"
+                [ -n "$hash" ] && git show "$mode" --color=always "$hash"
             '
 fi

@@ -22,6 +22,7 @@
 - [shtoc](#shtoc)
 - [shtomd](#shtomd)
 - [vbrhist](#vbrhist)
+- [wiim](#wiim)
 - [wxalerts](#wxalerts)
 - [wxforecast](#wxforecast)
 - [wxnow](#wxnow)
@@ -853,6 +854,46 @@
     More buckets as text
 
         vbrhist -t -b 40 song.m4a
+</pre>
+
+## [wiim](https://github.com/amazebb/scripts/blob/master/bin/wiim)
+
+<pre>
+<b>NAME</b>
+    <b>wiim</b> - Switch WiiM inputs and groups on several devices at once
+
+<b>SYNOPSIS</b>
+    <b>wiim [-h] [-p ip] [-m ip]</b> <u>action</u>
+
+<b>DESCRIPTION</b>
+    Sets up an Amp Pro and a turntable Mini together over their HTTPS API.
+    The devices use self-signed certificates, which are not verified.
+
+    Exits non-zero if a device refuses a command or the group does not form.
+
+<b>OPTIONS</b>
+    <b>-h</b>        Show this help message
+
+    <b>-p</b> <u>ip</u>     Amp Pro address <i>(default: $WIIM_AMP_PRO, or 192.168.1.7)</i>
+
+    <b>-m</b> <u>ip</u>     Turntable Mini address
+              <i>(default: $WIIM_MINI_TURNTABLE, or 192.168.1.46)</i>
+
+    <u>action</u>    One of the following
+
+              <i>turntable</i>  Mini on line-in with the Amp Pro following it
+              <i>tv</i>         play preset 1 on the Amp Pro, which must be saved
+                         with HDMI and the home theater group
+              <i>status</i>     print player and group status of both devices
+
+<b>EXAMPLES</b>
+    Listen to a record
+
+        wiim turntable
+
+    Back to the TV
+
+        wiim tv
 </pre>
 
 ## [wxalerts](https://github.com/amazebb/scripts/blob/master/bin/wxalerts)

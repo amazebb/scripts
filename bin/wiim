@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Switch WiiM inputs and groups on several devices at once
+
+# shellcheck disable=SC2016
+source "$(dirname "$0")/common.sh"
+
+set -u
+
+usage() {
+    cat <<EOF
+$(B NAME)
+    $(B wiim) - Switch WiiM inputs and groups on several devices at once
+
+$(B SYNOPSIS)
+    $(B "wiim [-h] [-p ip] [-m ip]") $(U action)
+
+$(B DESCRIPTION)
+    Sets up an Amp Pro and a turntable Mini together over their HTTPS API.
+    The devices use self-signed certificates, which are not verified.
+
+    Exits non-zero if a device refuses a command or the group does not form.
+
+$(B OPTIONS)
+    $(B -h)        Show this help message
+
+    $(B -p) $(U ip)     Amp Pro address $(I '(default: $WIIM_AMP_PRO, or 192.168.1.7)')
+
+    $(B -m) $(U ip)     Turntable Mini address
+              $(I '(default: $WIIM_MINI_TURNTABLE, or 192.168.1.46)')
+
+    $(U action)    One of the following
+
+              $(I turntable)  Mini on line-in with the Amp Pro following it
+              $(I tv)         play preset 1 on the Amp Pro, which must be saved
+                         with HDMI and the home theater group
+              $(I status)     print player and group status of both devices
+
+$(B EXAMPLES)
+    Listen to a record
+
+        wiim turntable
+
+    Back to the TV
+
+        wiim tv
+EOF
+}
+
+noargs $#
+
+amp=${WIIM_AMP_PRO:-192.168.1.7}
+mini=${WIIM_MINI_TURNTABLE:-192.168.1.46}
+
+while (($#)); do
+    case $1 in
+    -h) usage && exit 0 ;;
+    -p)
+        amp=$(argval "$@") || exit 1
+        shift
+        ;;
+    -m)
+        mini=$(argval "$@") || exit 1
+        shift
+        ;;
+    --)
+        shift
+        break
+        ;;
+    -*) warn "Unknown option: $1" ;;
+    *) break ;;
+    esac
+    shift
+done
+
+(($# == 1)) || warn "Error: exactly one action is required"
+
+# api <ip> <command>
+api() { curl -ksS -m 5 "https://$1/httpapi.asp?command=$2"; }
+
+# run <ip> <command>: anything other than OK is fatal
+run() {
+    local reply
+    reply=$(api "$1" "$2") || warn "Error: cannot reach $1"
+    [[ $reply == OK ]] || warn "Error: $1 $2: $reply"
+}
+
+# verify <follower> <leader>: joining takes a while, so poll
+verify() {
+    local _
+    for _ in {1..10}; do
+        api "$2" multiroom:getSlaveList | grep -qF "\"$1\"" && return 0
+        sleep 2
+    done
+    warn "Error: $1 did not join $2"
+}
+
+case $1 in
+turntable)
+    run "$amp" multiroom:Ungroup
+    sleep 5
+    run "$mini" setPlayerCmd:switchmode:line-in
+    sleep 3
+    run "$amp" "ConnectMasterAp:JoinGroupMaster:eth$mini:wifi0.0.0.0"
+    verify "$amp" "$mini"
+    info "Turntable ready"
+    ;;
+tv)
+    run "$mini" multiroom:Ungroup
+    sleep 5
+    # the saved preset selects HDMI and rebuilds the home theater group;
+    # joining by command would only make a plain group
+    run "$amp" MCUKeyShortClick:1
+    verify "$mini" "$amp"
+    api "$amp" multiroom:getSlaveList | grep -q '"group_type": *3' ||
+        warn "Error: grouped, but not as home theater"
+    info "TV ready"
+    ;;
+status)
+    for ip in "$amp" "$mini"; do
+        printf '%s %s\n' "$ip" "$(api "$ip" getPlayerStatus)"
+        printf '%s %s\n' "$ip" "$(api "$ip" multiroom:getSlaveList)"
+    done
+    ;;
+*) warn "Error: unknown action: $1" ;;
+esac

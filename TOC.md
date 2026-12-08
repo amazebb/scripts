@@ -23,6 +23,7 @@
 - [shtomd](#shtomd)
 - [vbrhist](#vbrhist)
 - [wiim](#wiim)
+- [wiim-ssh](#wiim-ssh)
 - [wxalerts](#wxalerts)
 - [wxforecast](#wxforecast)
 - [wxnow](#wxnow)
@@ -899,6 +900,33 @@
     Show each device's input mode and volume
 
         wiim status | jq '.[] | {ip, mode: .player.mode, vol: .player.vol}'
+</pre>
+
+## [wiim-ssh](https://github.com/amazebb/scripts/blob/master/bin/wiim-ssh)
+
+<pre>
+<b>NAME</b>
+    <b>wiim-ssh</b> - Limit an SSH key to the wiim actions
+
+<b>SYNOPSIS</b>
+    <b>wiim-ssh [-h]</b>
+
+<b>DESCRIPTION</b>
+    Set as the forced command of a key in <i>~/.ssh/authorized_keys</i>. It reads
+    the command the client asked for from <i>SSH_ORIGINAL_COMMAND</i> and runs
+    <b>wiim</b> only if that is exactly <i>turntable</i>, <i>tv</i> or <i>status</i>.
+
+<b>OPTIONS</b>
+    <b>-h</b>        Show this help message
+
+<b>EXAMPLES</b>
+    The authorized_keys entry, on one line
+
+        restrict,command="/Users/me/.local/share/scripts/bin/wiim-ssh" ssh-ed25519 AAAA...
+
+    A client then sends only the action
+
+        ssh me@mini tv
 </pre>
 
 ## [wxalerts](https://github.com/amazebb/scripts/blob/master/bin/wxalerts)

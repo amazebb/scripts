@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Forced command that limits an SSH key to the wiim actions
+
+# shellcheck disable=SC2016,SC2088
+source "$(dirname "$0")/common.sh"
+
+set -u
+
+usage() {
+    cat <<EOF
+$(B NAME)
+    $(B wiim-ssh) - Limit an SSH key to the wiim actions
+
+$(B SYNOPSIS)
+    $(B "wiim-ssh [-h]")
+
+$(B DESCRIPTION)
+    Set as the forced command of a key in $(I '~/.ssh/authorized_keys'). It reads
+    the command the client asked for from $(I SSH_ORIGINAL_COMMAND) and runs
+    $(B wiim) only if that is exactly $(I turntable), $(I tv) or $(I status).
+
+$(B OPTIONS)
+    $(B -h)        Show this help message
+
+$(B EXAMPLES)
+    The authorized_keys entry, on one line
+
+        restrict,command="/Users/me/.local/share/scripts/bin/wiim-ssh" ssh-ed25519 AAAA...
+
+    A client then sends only the action
+
+        ssh me@mini tv
+EOF
+}
+
+while (($#)); do
+    case $1 in
+    -h) usage && exit 0 ;;
+    *) warn "Unknown option: $1" ;;
+    esac
+done
+
+# match whole strings only: never evaluate or split what the client sent
+case ${SSH_ORIGINAL_COMMAND:-} in
+turntable | tv | status) exec "$(dirname "$0")/wiim" "$SSH_ORIGINAL_COMMAND" ;;
+*) warn "Error: allowed commands are turntable, tv and status" ;;
+esac

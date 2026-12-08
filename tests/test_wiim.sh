@@ -53,6 +53,22 @@ wiim_status_is_json_array() {
     .[1].player.mode == "40" and .[1].group.group_type == 3' >/dev/null
 }
 
+wiim_ssh_runs_allowed_action() {
+  : >"$LOG"
+  SSH_ORIGINAL_COMMAND=tv "$BIN/wiim-ssh" 2>/dev/null && grep -q MCUKeyShortClick "$LOG"
+}
+
+wiim_ssh_rejects_others() {
+  local c
+  : >"$LOG"
+  for c in '' id 'tv; id' '-p evil status' 'tv status'; do
+    SSH_ORIGINAL_COMMAND=$c "$BIN/wiim-ssh" >/dev/null 2>&1 && return 1
+  done
+  [[ ! -s $LOG ]]
+}
+
+t "wiim-ssh runs an allowed action" wiim_ssh_runs_allowed_action
+t "wiim-ssh rejects anything else" wiim_ssh_rejects_others
 if need "wiim status" jq; then
   t "wiim status prints one JSON object per device" wiim_status_is_json_array
 fi

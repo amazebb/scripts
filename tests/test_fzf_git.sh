@@ -28,4 +28,58 @@ t "fzf-git sets its upstream" tracks origin/feature/x
 t "fzf-git switches to a local branch" switches_to refs/heads/main main
 t "fzf-git reuses the local branch of a remote one" switches_to refs/remotes/origin/feature/x feature/x
 t "fzf-git hides the remote HEAD" no_remote_head
+
+# fzf records what it is given, then previews the record for $PICK
+shim fzf 'tr "\0" "\n" >"$TMP/files"
+echo "${GIT_LITERAL_PATHSPECS-unset}" >"$TMP/literal"
+for arg; do
+  case $arg in enter:execute:*) GIT_PAGER=cat bash -c "${arg#enter:execute:}" >"$TMP/enter" ;; esac
+done
+while [ "$1" != --preview ]; do shift; done
+entry=$(grep -F -- "$PICK" "$TMP/files")
+cmd=$2 quoted="'\''$entry'\''"
+bash -c "${cmd%%\{\}*}$quoted${cmd#*\{\}}" >"$TMP/preview"'
+
+echo old >tracked && git add tracked && echo content >moved && git add moved
+git commit -q -m files
+echo new >tracked && git mv moved renamed && mkdir sub && echo fresh >'sub/a file'
+
+previews() {
+  (cd sub && PICK=$1 "$BIN/fzf-git" --files >/dev/null 2>&1 </dev/null)
+  sed $'s/\033\\[[0-9;]*m//g' "$TMP/preview" | grep -qx -- "$2"
+}
+no_old_name() { ! grep -q $'^moved\x1f' "$TMP/files"; }
+shows_stat() { grep -q "$1.*|.*+" "$TMP/files"; }
+index_untouched() { [[ $(git status --porcelain -- sub) == '?? sub/' ]]; }
+
+t "fzf-git previews a modified file" previews tracked '+new'
+t "fzf-git previews an untracked file with a space" previews 'a file' '+fresh'
+t "fzf-git drops a rename's old path" no_old_name
+t "fzf-git shows a modified file's stat" shows_stat tracked
+t "fzf-git shows an untracked file's stat" shows_stat 'a file'
+t "fzf-git leaves the index alone" index_untouched
+enter_shows() { sed $'s/\033\\[[0-9;]*m//g' "$TMP/enter" | grep -qx -- "$1"; }
+t "fzf-git Enter diffs a modified file" enter_shows '+new'
+t "fzf-git Enter diffs an untracked file too" enter_shows '+fresh'
+# delta tui renders nothing when it inherits this
+t "fzf-git keeps literal pathspecs out of the pager" grep -qx unset "$TMP/literal"
+
+# fzf records which view each run opens
+shim fzf 'cat >/dev/null
+for arg; do
+  case $arg in --input-label=*) echo "${arg#*=}" >>"$TMP/views" ;; esac
+done'
+
+opens() {
+  local want=$1
+  shift
+  : >"$TMP/views"
+  "$BIN/fzf-git" "$@" >/dev/null 2>&1 </dev/null
+  [[ $(paste -sd, "$TMP/views") == "$want" ]]
+}
+
+t "fzf-git starts on changed files, then the log" opens 'Changed Files,Search Commit'
+t "fzf-git goes straight to the log given log args" opens 'Search Commit' -n 1
+git add -A && git commit -q -m clean
+t "fzf-git goes straight to the log in a clean tree" opens 'Search Commit'
 exit $FAILED

@@ -21,6 +21,9 @@ $(B DESCRIPTION)
     list, and $(B Esc) leaves it. Inside a git repo it uses that repo; elsewhere
     it uses the bare $(I ~/.dotfiles) repo.
 
+    Without $(U git-log-args), when $(B git status) shows changes it starts in the
+    $(B Ctrl-S) list, and $(B Esc) goes to the log.
+
     To limit the commits, type $(B git log) arguments in the search bar and press
     $(B Ctrl-L), e.g. $(I --since=1.week), $(I --author=bb), $(I '-S text') or $(I '-- path').
     They add to $(U git-log-args); $(B Ctrl-L) on an empty search bar removes them.
@@ -28,6 +31,12 @@ $(B DESCRIPTION)
     $(B Ctrl-B) lists local and remote branches, newest first. $(B Enter) switches to
     the branch, tracking it first if it is only on a remote, and $(B Esc) goes back.
     Either way the log reloads without the $(B Ctrl-L) limit.
+
+    $(B Ctrl-S) (status) lists changed files as $(B git diff --stat) does and previews their diff against $(I HEAD).
+    $(B Enter)
+    opens the diff of all of them in git's pager and $(B Ctrl-E) edits the file in $(I \$EDITOR)
+    $(I '(default: nvim)'); quitting either returns to the list, and $(B Esc) goes
+    back. The dotfiles repo leaves out untracked files.
 
 $(B OPTIONS)
     $(B -h)             Show this help message
@@ -46,9 +55,9 @@ $(B EXAMPLES)
 EOF
 }
 
-# --list and --branches are internal: Ctrl-L reloads through --list, adding the
-# search bar's words, and Ctrl-B runs --branches.
-list=0 branches=0
+# --list, --branches and --files are internal: Ctrl-L reloads through --list,
+# adding the search bar's words, Ctrl-B runs --branches and Ctrl-S runs --files.
+list=0 branches=0 files=0
 while (($#)); do
     case $1 in
     -h)
@@ -65,6 +74,11 @@ while (($#)); do
         shift
         break
         ;;
+    --files)
+        files=1
+        shift
+        break
+        ;;
     --)
         shift
         break
@@ -74,6 +88,56 @@ while (($#)); do
 done
 
 git rev-parse --git-dir >/dev/null 2>&1 || export GIT_DIR=$HOME/.dotfiles GIT_WORK_TREE=$HOME
+
+# NUL-ended records for the changes since $1: the path, then its git --stat line.
+# Runs in a subshell: it points git at $FZF_GIT_INDEX, a throwaway index.
+stat_list() (
+    index=$(git rev-parse --git-path index)
+    # -p keeps the mtime git needs to spot a file changed right after staging
+    [[ ! -e $index ]] || cp -p "$index" "$FZF_GIT_INDEX"
+    export GIT_INDEX_FILE=$FZF_GIT_INDEX
+    # mark untracked files as added so --stat counts them; in the dotfiles
+    # repo, listing them would walk all of $HOME
+    if [[ ${GIT_DIR-} != "$HOME/.dotfiles" ]]; then
+        git ls-files -z --others --exclude-standard | xargs -0 sh -c '[ $# = 0 ] || git --literal-pathspecs add -N -- "$@"' sh
+    fi
+    # the list takes half the screen, next to the preview
+    size=$(stty size 2>/dev/null </dev/tty) || size='0 160'
+    width=$((${size#* } / 2 - 6))
+    # --name-only and --stat list the files in the same order
+    git diff --name-only -z "$1" |
+        while IFS= read -r -d '' path && IFS= read -r line <&3; do
+            printf '%s\x1f%s\0' "$path" "$line"
+        done 3< <(git diff --color=always --stat="$width" "$1")
+)
+
+changed_files() {
+    # diff paths are relative to the top of the work tree
+    cd "$(git rev-parse --show-toplevel)" || return
+    # a repo without commits has no HEAD: diff against the empty tree
+    FZF_GIT_BASE=$(git rev-parse -q --verify HEAD || git hash-object -t tree /dev/null)
+    tmp=$(mktemp -d) || return
+    trap 'rm -rf "$tmp"' EXIT
+    # Only the diffs read this index: the pager and editor keep the real one.
+    export FZF_GIT_BASE FZF_GIT_INDEX=$tmp/index
+    stat_list "$FZF_GIT_BASE" |
+        fzf --read0 --ansi --delimiter=$'\x1f' --with-nth=2 --no-tmux --height=100% --gutter=' ' --style full --with-shell 'bash -c' \
+            --input-label="Changed Files" --header="Enter: diff all | Ctrl-E: edit | Esc: back" \
+            --preview '
+                entry={} path=${entry%%$'\''\x1f'\''*}
+                GIT_INDEX_FILE=$FZF_GIT_INDEX git diff --color=always "$FZF_GIT_BASE" -- ":(literal)$path"
+            ' \
+            --bind 'enter:execute:
+                pager=$(git config pager.diff || git var GIT_PAGER)
+                GIT_INDEX_FILE=$FZF_GIT_INDEX git diff --color=always "$FZF_GIT_BASE" |
+                    LESS=${LESS-FRX} sh -c "$pager"
+            ' \
+            --bind 'ctrl-e:execute(
+                entry={} path=${entry%%$'\''\x1f'\''*}
+                # a deleted file has nothing to edit
+                [[ ! -e $path ]] || ${EDITOR:-nvim} "$path"
+            )+refresh-preview' || true
+}
 
 log() {
     git log --color=always \
@@ -109,6 +173,11 @@ if ((branches)); then
     exit
 fi
 
+if ((files)); then
+    changed_files
+    exit
+fi
+
 if ((list)); then
     # xargs splits on spaces and honors quotes without running anything.
     # Typed options go before the command line args, which may end in paths.
@@ -128,7 +197,7 @@ if ((list)); then
 fi
 
 export FZF_GIT_SELF=$0
-export FZF_GIT_HEADER=$'Tab: pick two | Enter: open diff\nCtrl-P: stat/diff | Ctrl-L: limit | Ctrl-B: branch'
+export FZF_GIT_HEADER=$'Tab: pick two | Enter: open diff\nCtrl-P: stat/diff | Ctrl-L: limit | Ctrl-B: branch | Ctrl-S: status'
 args=
 (($#)) && args=$(printf ' %q' "$@")
 limit="ctrl-l:reload~FZF_QUERY={q} \"\$FZF_GIT_SELF\" --list$args~"
@@ -140,6 +209,8 @@ limit+='+transform-header~
 branch="ctrl-b:execute~\"\$FZF_GIT_SELF\" --branches~"
 branch+="+reload~FZF_QUERY= \"\$FZF_GIT_SELF\" --list$args~"
 branch+='+transform-header~printf "%s" "$FZF_GIT_HEADER"~'
+
+changes="ctrl-s:execute~\"\$FZF_GIT_SELF\" --files~"
 
 # The preview label holds the toggle state.
 toggle='ctrl-p:transform:
@@ -157,9 +228,16 @@ export FZF_GIT_PICK='
     fi
 '
 
+# Start on the changed files when there are any; leaving them shows the log.
+untracked=normal
+[[ ${GIT_DIR-} != "$HOME/.dotfiles" ]] || untracked=no
+if (($# == 0)) && [[ -n $(git status --porcelain --untracked-files="$untracked" 2>/dev/null) ]]; then
+    "$FZF_GIT_SELF" --files
+fi
+
 log "$@" |
     fzf --ansi --height=100% --gutter=' ' --style full --multi=2 --tmux center,90%,90% \
-        --preview-label=" stat " --bind "$toggle" --header="$FZF_GIT_HEADER" --bind "$limit" --bind "$branch" \
+        --preview-label=" stat " --bind "$toggle" --header="$FZF_GIT_HEADER" --bind "$limit" --bind "$branch" --bind "$changes" \
         --input-label="Search Commit${NNN_PIPE:+ · n3}" \
         --bind 'enter:execute:
             hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")

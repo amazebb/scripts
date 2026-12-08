@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Search the git log or compare two commits in fzf (dotfiles repo outside a git repo)
+# Search the git log, compare commits or switch branches in fzf (dotfiles repo outside a git repo)
 
 # shellcheck disable=SC2016
 source "$(dirname "$0")/common.sh"
@@ -7,7 +7,7 @@ source "$(dirname "$0")/common.sh"
 usage() {
     cat <<EOF
 $(B NAME)
-    $(B fzf-git) - Search the git log or compare commits with fzf
+    $(B fzf-git) - Search the git log, compare commits or switch branches with fzf
 
 $(B SYNOPSIS)
     $(B "fzf-git [-h]") [$(U git-log-args)...]
@@ -24,6 +24,10 @@ $(B DESCRIPTION)
     To limit the commits, type $(B git log) arguments in the search bar and press
     $(B Ctrl-L), e.g. $(I --since=1.week), $(I --author=bb), $(I '-S text') or $(I '-- path').
     They add to $(U git-log-args); $(B Ctrl-L) on an empty search bar removes them.
+
+    $(B Ctrl-B) lists local and remote branches, newest first. $(B Enter) switches to
+    the branch, tracking it first if it is only on a remote, and $(B Esc) goes back.
+    Either way the log reloads without the $(B Ctrl-L) limit.
 
 $(B OPTIONS)
     $(B -h)             Show this help message
@@ -42,8 +46,9 @@ $(B EXAMPLES)
 EOF
 }
 
-# --list is internal: Ctrl-L reloads through it, adding the search bar's words.
-list=0
+# --list and --branches are internal: Ctrl-L reloads through --list, adding the
+# search bar's words, and Ctrl-B runs --branches.
+list=0 branches=0
 while (($#)); do
     case $1 in
     -h)
@@ -52,6 +57,11 @@ while (($#)); do
         ;;
     --list)
         list=1
+        shift
+        break
+        ;;
+    --branches)
+        branches=1
         shift
         break
         ;;
@@ -69,6 +79,35 @@ log() {
     git log --color=always \
         --pretty=format:"%C(bold green)%ad%C(reset) %C(auto)%h%d %s" --date=short --graph "$@"
 }
+
+# The full ref goes first, hidden by fzf, to tell local from remote.
+switch_branch() {
+    local ref
+    ref=$(git for-each-ref --sort=-creatordate --sort=-HEAD \
+        --format='%(if)%(symref)%(then)%(else)%(refname)%09%(refname:short)%09(%(creatordate:relative))%09%(subject)%(end)' \
+        refs/heads refs/remotes |
+        sed '/^$/d' | column -ts $'\t' |
+        fzf --no-tmux --height=100% --gutter=' ' --style full --with-nth=2.. --input-label="Switch Branch" \
+            --header="Enter: switch | Esc: back" \
+            --preview 'git log --color=always --oneline --decorate --graph -n 100 {1} --') || return 0
+    ref=${ref%% *}
+    case $ref in
+    refs/heads/*) git switch "${ref#refs/heads/}" ;;
+    refs/remotes/*)
+        local name=${ref#refs/remotes/*/}
+        if git show-ref --verify --quiet "refs/heads/$name"; then
+            git switch "$name"
+        else
+            git switch --track "${ref#refs/remotes/}"
+        fi
+        ;;
+    esac || read -rp "Press Enter to return " _
+}
+
+if ((branches)); then
+    switch_branch
+    exit
+fi
 
 if ((list)); then
     # xargs splits on spaces and honors quotes without running anything.
@@ -89,7 +128,7 @@ if ((list)); then
 fi
 
 export FZF_GIT_SELF=$0
-export FZF_GIT_HEADER=$'Tab: pick two | Enter: open diff\nCtrl-P: stat/diff | Ctrl-L: limit'
+export FZF_GIT_HEADER=$'Tab: pick two | Enter: open diff\nCtrl-P: stat/diff | Ctrl-L: limit | Ctrl-B: branch'
 args=
 (($#)) && args=$(printf ' %q' "$@")
 limit="ctrl-l:reload~FZF_QUERY={q} \"\$FZF_GIT_SELF\" --list$args~"
@@ -97,6 +136,10 @@ limit+='+transform-header~
     printf "%s" "$FZF_GIT_HEADER"
     [ -z "$FZF_QUERY" ] || printf "\nlimit: %s" "$FZF_QUERY"
 ~+clear-query'
+
+branch="ctrl-b:execute~\"\$FZF_GIT_SELF\" --branches~"
+branch+="+reload~FZF_QUERY= \"\$FZF_GIT_SELF\" --list$args~"
+branch+='+transform-header~printf "%s" "$FZF_GIT_HEADER"~'
 
 # The preview label holds the toggle state.
 toggle='ctrl-p:transform:
@@ -115,8 +158,8 @@ export FZF_GIT_PICK='
 '
 
 log "$@" |
-    fzf --ansi --style full --multi=2 --tmux center,90%,90% \
-        --preview-label=" stat " --bind "$toggle" --header="$FZF_GIT_HEADER" --bind "$limit" \
+    fzf --ansi --height=100% --gutter=' ' --style full --multi=2 --tmux center,90%,90% \
+        --preview-label=" stat " --bind "$toggle" --header="$FZF_GIT_HEADER" --bind "$limit" --bind "$branch" \
         --input-label="Search Commit${NNN_PIPE:+ · n3}" \
         --bind 'enter:execute:
             hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")

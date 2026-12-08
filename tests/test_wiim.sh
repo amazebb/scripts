@@ -10,6 +10,7 @@ shim curl 'for a; do url=$a; done
 echo "$url" >>"$LOG"
 case $url in
 *getSlaveList) echo "{\"group_type\": $GROUP_TYPE, \"ip\": \"amp\", \"x\": \"mini\"}" ;;
+*getPlayerStatus) echo "{\"mode\": \"40\"}" ;;
 *) echo "$REPLY_TEXT" ;;
 esac'
 shim sleep ':'
@@ -47,6 +48,14 @@ wiim_options_override_env() {
   "$BIN/wiim" -p a2 -m m2 status >/dev/null && grep -q '//a2/' "$LOG" && grep -q '//m2/' "$LOG"
 }
 
+wiim_status_is_json_array() {
+  "$BIN/wiim" status | jq -e 'length == 2 and .[0].ip == "amp" and
+    .[1].player.mode == "40" and .[1].group.group_type == 3' >/dev/null
+}
+
+if need "wiim status" jq; then
+  t "wiim status prints one JSON object per device" wiim_status_is_json_array
+fi
 t "wiim turntable sends its commands in order" wiim_turntable_sequence
 t "wiim tv plays the preset without joining" wiim_tv_sequence
 t "wiim tv fails without home theater" wiim_tv_needs_home_theater

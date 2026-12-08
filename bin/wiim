@@ -31,9 +31,10 @@ $(B OPTIONS)
     $(U action)    One of the following
 
               $(I turntable)  Mini on line-in with the Amp Pro following it
-              $(I tv)         play preset 1 on the Amp Pro, which must be saved
+              $(I tv)         Play preset 1 on the Amp Pro, which must be saved
                          with HDMI and the home theater group
-              $(I status)     print player and group status of both devices
+              $(I status)     Print a JSON array with the $(I ip), $(I player) and $(I group)
+                         of each device
 
 $(B EXAMPLES)
     Listen to a record
@@ -43,6 +44,10 @@ $(B EXAMPLES)
     Back to the TV
 
         wiim tv
+
+    Show each device's input mode and volume
+
+        wiim status | jq '.[] | {ip, mode: .player.mode, vol: .player.vol}'
 EOF
 }
 
@@ -116,10 +121,15 @@ tv)
     info "TV ready"
     ;;
 status)
+    # build everything first, so a failure leaves no partial JSON
+    out='' sep=''
     for ip in "$amp" "$mini"; do
-        printf '%s %s\n' "$ip" "$(api "$ip" getPlayerStatus)"
-        printf '%s %s\n' "$ip" "$(api "$ip" multiroom:getSlaveList)"
+        player=$(api "$ip" getPlayerStatus) || warn "Error: cannot reach $ip"
+        group=$(api "$ip" multiroom:getSlaveList) || warn "Error: cannot reach $ip"
+        out+="$sep{\"ip\": \"$ip\", \"player\": $player, \"group\": $group}"
+        sep=,
     done
+    printf '[%s]\n' "$out"
     ;;
 *) warn "Error: unknown action: $1" ;;
 esac

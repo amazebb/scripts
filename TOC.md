@@ -884,7 +884,8 @@
               <i>turntable</i>  Mini on line-in with the Amp Pro following it
               <i>tv</i>         play preset 1 on the Amp Pro, which must be saved
                          with HDMI and the home theater group
-              <i>status</i>     print player and group status of both devices
+              <i>status</i>     print a JSON array with the <i>ip</i>, <i>player</i> and <i>group</i>
+                         of each device
 
 <b>EXAMPLES</b>
     Listen to a record
@@ -894,6 +895,10 @@
     Back to the TV
 
         wiim tv
+
+    Show each device's input mode and volume
+
+        wiim status | jq '.[] | {ip, mode: .player.mode, vol: .player.vol}'
 </pre>
 
 ## [wxalerts](https://github.com/amazebb/scripts/blob/master/bin/wxalerts)

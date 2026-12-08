@@ -100,9 +100,9 @@ if [[ $use_tmux -eq 1 && -z ${TMUX:-} ]]; then
         NNN_TMPFILE="$NNN_TMPFILE" \
         NNN_PLUG="$NNN_PLUG" \
         NNN_TRASH="$NNN_TRASH" \
-        nnn -dmIyG "$@"
+        nnn -dmIyGA "$@"
 else
-    nnn -dmIyG "$@"
+    nnn -dmIyGA "$@"
 fi
 
 # Close leftover Ghostty preview splits. n3 is often sourced from zsh

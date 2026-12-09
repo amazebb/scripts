@@ -12,5 +12,5 @@ cd "$root"
 
 zsh -n bin/fzf-man bin/_fzf-man-reload
 shellcheck -x .githooks/pre-push tests/run.sh tests/lib.sh tests/test_*.sh
-grep -lE '^#!.*[ /](bash|sh|dash)$' bin/* install-agents.sh | xargs shellcheck -x
+grep -d skip -lE '^#!.*[ /](bash|sh|dash)$' bin/* install-agents.sh | xargs shellcheck -x
 tests/run.sh </dev/null

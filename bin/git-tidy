@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Merge open pull requests, then pull and push the current branch
+
+# shellcheck disable=SC2016
+source "$(dirname "$0")/common.sh"
+
+usage() {
+    cat <<USAGE
+$(B NAME)
+    $(B git-tidy) - Merge open pull requests, then pull and push the current branch
+
+$(B SYNOPSIS)
+    $(B "git-tidy [-h]")
+
+$(B DESCRIPTION)
+    For each open pull request into the current branch, shows its checks and
+    asks: $(B y) squash merges it and deletes its branch, $(B d) shows the diff,
+    anything else skips it. Then runs $(B git pull --rebase) and, when the branch
+    is ahead, $(B git push), so a $(I pre-push) hook still applies.
+    Stops if there are uncommitted changes to tracked files, or on the first
+    failed command. Needs $(B gh).
+
+$(B OPTIONS)
+    $(B -h)    Show this help message
+
+USAGE
+}
+
+while (($#)); do
+    case $1 in
+    -h)
+        usage
+        exit 0
+        ;;
+    *) warn "Error: unknown argument $1" ;;
+    esac
+done
+
+set -euo pipefail
+
+command -v gh >/dev/null || warn "Error: gh is not installed"
+branch=$(git symbolic-ref --short HEAD) || warn "Error: not on a branch"
+git diff --quiet HEAD || warn "Error: commit or stash your changes first"
+
+prs=$(gh pr list --base "$branch" --state open --json number --jq '.[].number')
+[[ $prs ]] || info "No open pull requests into $branch"
+
+for pr in $prs; do
+    echo
+    gh pr view "$pr" --json number,title,author,url \
+        --jq '"#\(.number) \(.title) (\(.author.login))\n\(.url)"'
+    # non-zero when a check fails or is pending: report, do not stop
+    gh pr checks "$pr" || true
+    while true; do
+        read -r -p "Merge #$pr? [y/d/N]: " reply
+        case $reply in
+        [Dd]) gh pr diff "$pr" ;;
+        [Yy])
+            gh pr merge "$pr" --squash --delete-branch
+            break
+            ;;
+        *) break ;;
+        esac
+    done
+done
+
+git pull --rebase
+if [[ $(git rev-list --count '@{upstream}..HEAD') != 0 ]]; then
+    git push
+else
+    info "Nothing to push"
+fi

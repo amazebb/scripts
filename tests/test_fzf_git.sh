@@ -38,7 +38,7 @@ done
 while [ "$1" != --preview ]; do shift; done
 path=$(grep -F -- "$PICK" "$TMP/files" | cut -d "$(printf "\037")" -f1)
 cmd=$2 quoted="'\''$path'\''"
-bash -c "${cmd%%\{1\}*}$quoted${cmd#*\{1\}}" >"$TMP/preview"'
+bash -c '"'"'bash -c "${1//\{1\}/$2}"'"'"' _ "$cmd" "$quoted" >"$TMP/preview"'
 
 echo old >tracked && git add tracked && echo content >moved && git add moved
 git commit -q -m files
@@ -82,6 +82,13 @@ t "fzf-git starts on changed files, then the log" opens 'Changed Files,Search Co
 t "fzf-git goes straight to the log given log args" opens 'Search Commit' -n 1
 git add -A && git commit -q -m clean
 t "fzf-git goes straight to the log in a clean tree" opens 'Search Commit'
+
+shim fzf 'tr "\0" "\n" >"$TMP/files"'
+says_clean() {
+  "$BIN/fzf-git" --files >/dev/null 2>&1 </dev/null
+  grep -q $'^\x1fnothing to commit, working tree clean$' "$TMP/files"
+}
+t "fzf-git shows git's status message when nothing changed" says_clean
 
 # fzf hands Enter the selected log line in a file, for {+f}
 shim fzf 'lines=$(sed $'"'"'s/\033\\[[0-9;]*m//g'"'"')

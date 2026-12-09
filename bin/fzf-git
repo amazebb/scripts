@@ -33,7 +33,7 @@ $(B DESCRIPTION)
     Either way the log reloads without the $(B Ctrl-L) limit.
 
     $(B Ctrl-S) (status) lists changed files as $(B git diff --stat) does and previews their diff against $(I HEAD).
-    $(B Enter)
+    A clean tree shows git's $(B status) message instead. $(B Enter)
     opens the diff of all of them in git's pager and $(B Ctrl-E) edits the file in $(I \$EDITOR)
     $(I '(default: nvim)'); quitting either returns to the list, and $(B Esc) goes
     back. The dotfiles repo leaves out untracked files.
@@ -88,6 +88,11 @@ fzf_opts=(--height=100% --gutter=' ' --style full)
 # NUL-ended records for the changes since $1: the path, then its git --stat line.
 # Runs in a subshell: it points git at $FZF_GIT_INDEX, a throwaway index.
 stat_list() (
+    # a clean tree has one line, git status's own verdict, with an empty path
+    if [[ -z $(git status --porcelain --untracked-files="$untracked" 2>/dev/null) ]]; then
+        printf '\x1f%s\0' "$(git status --untracked-files="$untracked" | tail -1)"
+        return
+    fi
     index=$(git rev-parse --git-path index)
     # -p keeps the mtime git needs to spot a file changed right after staging
     [[ ! -e $index ]] || cp -p "$index" "$FZF_GIT_INDEX"
@@ -114,12 +119,20 @@ changed_files() {
     tmp=$(mktemp -d) || return
     trap 'rm -rf "$tmp"' EXIT
     # Only the diffs read this index: the pager and editor keep the real one.
-    export FZF_GIT_BASE FZF_GIT_INDEX=$tmp/index
+    export FZF_GIT_BASE FZF_GIT_INDEX=$tmp/index FZF_GIT_UNTRACKED=$untracked
     stat_list "$FZF_GIT_BASE" |
         fzf "${fzf_opts[@]}" --no-tmux --read0 --ansi --delimiter=$'\x1f' --with-nth=2 --with-shell 'bash -c' \
             --input-label="Changed Files" --header="Enter: diff all | Ctrl-E: edit | Esc: back" \
-            --preview 'GIT_INDEX_FILE=$FZF_GIT_INDEX git diff --color=always "$FZF_GIT_BASE" -- ":(literal)"{1}' \
+            --preview '
+                if [[ -n {1} ]]; then
+                    GIT_INDEX_FILE=$FZF_GIT_INDEX git diff --color=always "$FZF_GIT_BASE" -- ":(literal)"{1}
+                else
+                    git -c color.status=always status --untracked-files="$FZF_GIT_UNTRACKED"
+                fi
+            ' \
             --bind 'enter:execute:
+                # the clean tree line has no diff to open
+                [[ -n {1} ]] || exit
                 pager=$(git config pager.diff || git var GIT_PAGER)
                 GIT_INDEX_FILE=$FZF_GIT_INDEX git diff --color=always "$FZF_GIT_BASE" |
                     LESS=${LESS-FRX} sh -c "$pager"

@@ -58,7 +58,7 @@ while (($#)); do
         shift
         EX=()
         while (($#)) && [ "${1#-}" = "$1" ]; do
-            EX+=(--exclude="$1")
+            EX=(--exclude="$1")
             shift
         done
         continue

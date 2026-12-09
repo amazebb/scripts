@@ -217,6 +217,11 @@ toggle='ctrl-p:transform:
     if [ "$FZF_PREVIEW_LABEL" = " diff " ]; then label=stat; else label=diff; fi
     echo "change-preview-label( $label )+refresh-preview"'
 
+# Each log line is "graph date hash refs subject": the hash is the word after the
+# date. Matching any hex word would also take one from the subject, such as
+# "vim-patch:648c3ad", and count it as a second selected commit.
+export FZF_GIT_HASH_RE='^[^0-9]*[0-9]{4}-[0-9]{2}-[0-9]{2} ([0-9a-f]{7,}).*'
+
 # Eval'd by the preview and Enter commands: sets a and b, older first.
 export FZF_GIT_PICK='
     a=$(printf "%s\n" "$hashes" | sed -n 1p)
@@ -240,7 +245,7 @@ log "$@" |
         --preview-label=" stat " --bind "$toggle" --header="$FZF_GIT_HEADER" --bind "$limit" --bind "$branch" --bind "$changes" \
         --input-label="Search Commit${NNN_PIPE:+ · n3}" \
         --bind 'enter:execute:
-            hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")
+            hashes=$(sed -nE "s/$FZF_GIT_HASH_RE/\1/p" {+f})
             eval "$FZF_GIT_PICK"
             case $(printf "%s\n" "$hashes" | grep -c .) in
             1) git show "$a" ;;
@@ -250,7 +255,7 @@ log "$@" |
         --preview '
             mode=--stat
             [ "$FZF_PREVIEW_LABEL" = " diff " ] && mode=--patch
-            hashes=$(echo {+} | grep -oE "[a-f0-9]{7,}")
+            hashes=$(sed -nE "s/$FZF_GIT_HASH_RE/\1/p" {+f})
             n=$(printf "%s\n" "$hashes" | grep -c .)
             eval "$FZF_GIT_PICK"
             if [ "$n" = 2 ]; then

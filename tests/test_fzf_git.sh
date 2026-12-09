@@ -82,4 +82,21 @@ t "fzf-git starts on changed files, then the log" opens 'Changed Files,Search Co
 t "fzf-git goes straight to the log given log args" opens 'Search Commit' -n 1
 git add -A && git commit -q -m clean
 t "fzf-git goes straight to the log in a clean tree" opens 'Search Commit'
+
+# fzf hands Enter the selected log line in a file, for {+f}
+shim fzf 'lines=$(sed $'"'"'s/\033\\[[0-9;]*m//g'"'"')
+printf "%s\n" "$lines" | grep -F -- "$PICK" | head -1 >"$TMP/sel"
+for arg; do
+  case $arg in
+  enter:execute:*) bash -c '"'"'cmd=${1//\{+f\}/$2}; GIT_PAGER=cat bash -c "$cmd"'"'"' _ "${arg#enter:execute:}" "$TMP/sel" >"$TMP/enter" 2>&1 ;;
+  esac
+done'
+
+# a hash-like word in the subject is not a second selected commit
+git commit -q --allow-empty -m 'vim-patch:abcdef1: fix docs'
+shows_one_commit() {
+  PICK='vim-patch:abcdef1' "$BIN/fzf-git" -n 5 >/dev/null 2>&1 </dev/null
+  [[ $(grep -c '^commit ' "$TMP/enter") == 1 ]]
+}
+t "fzf-git treats a hash in the subject as part of one commit" shows_one_commit
 exit $FAILED

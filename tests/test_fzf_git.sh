@@ -91,7 +91,8 @@ says_clean() {
 t "fzf-git shows git's status message when nothing changed" says_clean
 
 # fzf hands Enter the selected log line in a file, for {+f}
-shim fzf 'lines=$(sed $'"'"'s/\033\\[[0-9;]*m//g'"'"')
+shim fzf 'esc=$(printf "\033")
+lines=$(sed "s/$esc\\[[0-9;]*m//g")
 printf "%s\n" "$lines" | grep -F -- "$PICK" | head -1 >"$TMP/sel"
 for arg; do
   case $arg in

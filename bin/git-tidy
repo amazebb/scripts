@@ -15,7 +15,9 @@ $(B SYNOPSIS)
 $(B DESCRIPTION)
     For each open pull request into the current branch, shows its checks and
     asks: $(B y) squash merges it and deletes its branch, $(B d) shows the diff,
-    anything else skips it. Then asks before running $(B git pull --rebase) and, when
+    anything else skips it. Then offers to delete remote branches left by merged PRs
+    (never the default, current or a protected branch, one an open PR uses, or one
+    moved since the merge). Then asks before running $(B git pull --rebase) and, when
     the branch is ahead, $(B git push), so a $(I pre-push) hook still applies.
     Stops if there are uncommitted changes to tracked files, or on the first
     failed command. Needs $(B gh).
@@ -81,6 +83,24 @@ for pr in $prs; do
         esac
     done
 done
+
+# Offer to delete branches left behind by merged PRs. Never the default, current or a
+# protected branch, one an open PR uses, one from a fork, or one moved since the merge.
+default=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
+protected=$(gh api 'repos/{owner}/{repo}/branches?protected=true' --paginate --jq '.[].name')
+in_use=$(gh pr list --state open --limit 100 --json headRefName,baseRefName --jq '.[]|.headRefName,.baseRefName')
+keep=$(printf '%s\n' "$default" "$branch" "$protected" "$in_use")
+heads=$(git ls-remote --heads origin)
+merged=$(gh pr list --state merged --limit 100 --json number,headRefName,headRefOid,isCrossRepository \
+    --jq '.[]|select(.isCrossRepository|not)|"\(.number) \(.headRefOid) \(.headRefName)"')
+while read -r pr oid name <&3; do
+    grep -qxF -- "$name" <<<"$keep" && continue
+    grep -qxF -- "$oid"$'\t'"refs/heads/$name" <<<"$heads" || continue
+    # Q exits on "no", so ask in a subshell; the API delete does not run the pre-push hook
+    if (Q "Delete remote branch $name (merged in #$pr)?" >/dev/null); then
+        gh api -X DELETE "repos/{owner}/{repo}/git/refs/heads/$name"
+    fi
+done 3<<<"$merged"
 
 Q "Pull --rebase and push?"
 git pull --rebase

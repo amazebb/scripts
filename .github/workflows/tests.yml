@@ -10,27 +10,15 @@ permissions:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
       - name: Install tools
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            sudo apt-get update
-            sudo apt-get install -y shellcheck zsh gawk gnuplot-nox libimage-exiftool-perl
-          else
-            brew install bash coreutils shellcheck gawk gnuplot exiftool
-            {
-              echo "$(brew --prefix)/bin"
-              echo "$(brew --prefix coreutils)/libexec/gnubin"
-            } >> "$GITHUB_PATH"
-          fi
+          sudo apt-get update
+          sudo apt-get install -y shellcheck zsh gawk gnuplot-nox libimage-exiftool-perl
 
       - name: Lint
         run: |
@@ -39,6 +27,6 @@ jobs:
           grep -lE '^#!.*[ /](bash|sh|dash)$' bin/* install-agents.sh | xargs shellcheck -x
 
       # macOS-only scripts (data-backup, gitea-cli, rawsync, list-scripts) are
-      # skipped on Linux inside the tests via the darwin helper.
+      # skipped here via the darwin helper; .githooks/pre-push runs them locally.
       - name: Tests
         run: tests/run.sh

@@ -78,6 +78,9 @@ while (($#)); do
 done
 
 git rev-parse --git-dir >/dev/null 2>&1 || export GIT_DIR=$HOME/.dotfiles GIT_WORK_TREE=$HOME
+# listing untracked files in the dotfiles repo would walk all of $HOME
+untracked=normal
+[[ ${GIT_DIR-} != "$HOME/.dotfiles" ]] || untracked=no
 
 # the look shared by every view
 fzf_opts=(--height=100% --gutter=' ' --style full)
@@ -89,9 +92,8 @@ stat_list() (
     # -p keeps the mtime git needs to spot a file changed right after staging
     [[ ! -e $index ]] || cp -p "$index" "$FZF_GIT_INDEX"
     export GIT_INDEX_FILE=$FZF_GIT_INDEX
-    # mark untracked files as added so --stat counts them; in the dotfiles
-    # repo, listing them would walk all of $HOME
-    if [[ ${GIT_DIR-} != "$HOME/.dotfiles" ]]; then
+    # mark untracked files as added so --stat counts them
+    if [[ $untracked != no ]]; then
         git ls-files -z --others --exclude-standard | xargs -0 sh -c '[ $# = 0 ] || git --literal-pathspecs add -N -- "$@"' sh
     fi
     # the list takes half the screen, next to the preview
@@ -227,8 +229,6 @@ export FZF_GIT_PICK='
 '
 
 # Start on the changed files when there are any; leaving them shows the log.
-untracked=normal
-[[ ${GIT_DIR-} != "$HOME/.dotfiles" ]] || untracked=no
 if (($# == 0)) && [[ -n $(git status --porcelain --untracked-files="$untracked" 2>/dev/null) ]]; then
     "$FZF_GIT_SELF" --files
 fi

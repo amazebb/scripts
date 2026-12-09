@@ -57,25 +57,15 @@ EOF
 
 # --list, --branches and --files are internal: Ctrl-L reloads through --list,
 # adding the search bar's words, Ctrl-B runs --branches and Ctrl-S runs --files.
-list=0 branches=0 files=0
+mode=
 while (($#)); do
     case $1 in
     -h)
         usage
         exit 0
         ;;
-    --list)
-        list=1
-        shift
-        break
-        ;;
-    --branches)
-        branches=1
-        shift
-        break
-        ;;
-    --files)
-        files=1
+    --list | --branches | --files)
+        mode=${1#--}
         shift
         break
         ;;
@@ -168,17 +158,16 @@ switch_branch() {
     esac || read -rp "Press Enter to return " _
 }
 
-if ((branches)); then
+case $mode in
+branches)
     switch_branch
     exit
-fi
-
-if ((files)); then
+    ;;
+files)
     changed_files
     exit
-fi
-
-if ((list)); then
+    ;;
+list)
     # xargs splits on spaces and honors quotes without running anything.
     # Typed options go before the command line args, which may end in paths.
     words=() paths=()
@@ -194,7 +183,8 @@ if ((list)); then
     set -- ${words[@]+"${words[@]}"} "$@" ${paths[@]+"${paths[@]}"}
     log "$@"
     exit
-fi
+    ;;
+esac
 
 export FZF_GIT_SELF=$0
 export FZF_GIT_HEADER=$'Tab: pick two | Enter: open diff\nCtrl-P: stat/diff | Ctrl-L: limit | Ctrl-B: branch | Ctrl-S: status'

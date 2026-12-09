@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Run the CI lint and tests before a push (.github/workflows/tests.yml).
+# Enable once per clone: git config core.hooksPath .githooks
+# Skip once: git push --no-verify
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+# Git sets GIT_DIR and friends for hooks; tests that create repos must not see them.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+cd "$root"
+
+zsh -n bin/fzf-man bin/_fzf-man-reload
+shellcheck -x .githooks/pre-push tests/run.sh tests/lib.sh tests/test_*.sh
+grep -lE '^#!.*[ /](bash|sh|dash)$' bin/* install-agents.sh | xargs shellcheck -x
+tests/run.sh </dev/null

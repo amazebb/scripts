@@ -10,27 +10,42 @@ $(B NAME)
     $(B git-tidy) - Merge open pull requests, then pull and push the current branch
 
 $(B SYNOPSIS)
-    $(B "git-tidy [-h]")
+    $(B "git-tidy [-h] [-l") [$(B "open|merged|closed|all")]$(B "]")
 
 $(B DESCRIPTION)
     For each open pull request into the current branch, shows its checks and
     asks: $(B y) squash merges it and deletes its branch, $(B d) shows the diff,
-    anything else skips it. Then runs $(B git pull --rebase) and, when the branch
-    is ahead, $(B git push), so a $(I pre-push) hook still applies.
+    anything else skips it. Then asks before running $(B git pull --rebase) and, when
+    the branch is ahead, $(B git push), so a $(I pre-push) hook still applies.
     Stops if there are uncommitted changes to tracked files, or on the first
     failed command. Needs $(B gh).
 
 $(B OPTIONS)
     $(B -h)    Show this help message
 
+    $(B -l) [$(U state)]
+          List pull requests and exit: $(B open), $(B merged), $(B closed) or $(B all)
+          $(I "(default: open)")
+
 USAGE
 }
 
+list=
 while (($#)); do
     case $1 in
     -h)
         usage
         exit 0
+        ;;
+    -l)
+        list=open
+        shift
+        case ${1-} in
+        open | merged | closed | all)
+            list=$1
+            shift
+            ;;
+        esac
         ;;
     *) warn "Error: unknown argument $1" ;;
     esac
@@ -39,6 +54,9 @@ done
 set -euo pipefail
 
 command -v gh >/dev/null || warn "Error: gh is not installed"
+if [[ $list ]]; then
+    exec gh pr list --state "$list" --limit 100
+fi
 branch=$(git symbolic-ref --short HEAD) || warn "Error: not on a branch"
 git diff --quiet HEAD || warn "Error: commit or stash your changes first"
 
@@ -64,6 +82,7 @@ for pr in $prs; do
     done
 done
 
+Q "Pull --rebase and push?"
 git pull --rebase
 if [[ $(git rev-list --count '@{upstream}..HEAD') != 0 ]]; then
     git push

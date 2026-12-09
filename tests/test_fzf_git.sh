@@ -36,9 +36,9 @@ for arg; do
   case $arg in enter:execute:*) GIT_PAGER=cat bash -c "${arg#enter:execute:}" >"$TMP/enter" ;; esac
 done
 while [ "$1" != --preview ]; do shift; done
-entry=$(grep -F -- "$PICK" "$TMP/files")
-cmd=$2 quoted="'\''$entry'\''"
-bash -c "${cmd%%\{\}*}$quoted${cmd#*\{\}}" >"$TMP/preview"'
+path=$(grep -F -- "$PICK" "$TMP/files" | cut -d "$(printf "\037")" -f1)
+cmd=$2 quoted="'\''$path'\''"
+bash -c "${cmd%%\{1\}*}$quoted${cmd#*\{1\}}" >"$TMP/preview"'
 
 echo old >tracked && git add tracked && echo content >moved && git add moved
 git commit -q -m files

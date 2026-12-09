@@ -118,19 +118,15 @@ changed_files() {
     stat_list "$FZF_GIT_BASE" |
         fzf "${fzf_opts[@]}" --no-tmux --read0 --ansi --delimiter=$'\x1f' --with-nth=2 --with-shell 'bash -c' \
             --input-label="Changed Files" --header="Enter: diff all | Ctrl-E: edit | Esc: back" \
-            --preview '
-                entry={} path=${entry%%$'\''\x1f'\''*}
-                GIT_INDEX_FILE=$FZF_GIT_INDEX git diff --color=always "$FZF_GIT_BASE" -- ":(literal)$path"
-            ' \
+            --preview 'GIT_INDEX_FILE=$FZF_GIT_INDEX git diff --color=always "$FZF_GIT_BASE" -- ":(literal)"{1}' \
             --bind 'enter:execute:
                 pager=$(git config pager.diff || git var GIT_PAGER)
                 GIT_INDEX_FILE=$FZF_GIT_INDEX git diff --color=always "$FZF_GIT_BASE" |
                     LESS=${LESS-FRX} sh -c "$pager"
             ' \
             --bind 'ctrl-e:execute(
-                entry={} path=${entry%%$'\''\x1f'\''*}
                 # a deleted file has nothing to edit
-                [[ ! -e $path ]] || ${EDITOR:-nvim} "$path"
+                [[ ! -e {1} ]] || ${EDITOR:-nvim} {1}
             )+refresh-preview' || true
 }
 

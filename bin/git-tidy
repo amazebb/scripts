@@ -17,7 +17,8 @@ $(B DESCRIPTION)
     asks: $(B y) squash merges it and deletes its branch, $(B d) shows the diff,
     anything else skips it. Then offers to delete remote branches left by merged PRs
     (never the default, current or a protected branch, one an open PR uses, or one
-    moved since the merge). Then asks before running $(B git pull --rebase) and, when
+    moved since the merge), and local branches whose remote is gone and that have not
+    moved since their PR merged. Then asks before running $(B git pull --rebase) and, when
     the branch is ahead, $(B git push), so a $(I pre-push) hook still applies.
     Stops if there are uncommitted changes to tracked files, or on the first
     failed command. Needs $(B gh).
@@ -72,7 +73,7 @@ for pr in $prs; do
     # non-zero when a check fails or is pending: report, do not stop
     gh pr checks "$pr" || true
     while true; do
-        read -r -p "Merge #$pr? [y/d/N]: " reply
+        read -r -p "Merge #$pr? [y/d/n]: " reply
         case $reply in
         [Dd]) gh pr diff "$pr" ;;
         [Yy])
@@ -101,6 +102,20 @@ while read -r pr oid name <&3; do
         gh api -X DELETE "repos/{owner}/{repo}/git/refs/heads/$name"
     fi
 done 3<<<"$merged"
+
+# Offer to delete local branches whose remote is gone and whose tip is exactly what a
+# merged PR had, so no local commits are lost. Never the default or a checked out one.
+git fetch --prune --quiet
+locals=$(git for-each-ref refs/heads \
+    --format='%(refname:short)|%(objectname)|%(upstream:track)|%(worktreepath)')
+while IFS='|' read -r name oid track worktree <&3; do
+    [[ $track == '[gone]' && -z $worktree && $name != "$default" ]] || continue
+    pr=$(awk -v o="$oid" -v n="$name" '$2 == o && $3 == n { print $1; exit }' <<<"$merged")
+    [[ $pr ]] || continue
+    if (Q "Delete local branch $name (merged in #$pr)?" >/dev/null); then
+        git branch -D "$name"
+    fi
+done 3<<<"$locals"
 
 Q "Pull --rebase and push?"
 git pull --rebase

@@ -201,25 +201,29 @@ list)
 esac
 
 export FZF_GIT_SELF=$0
-export FZF_GIT_HEADER=$'Tab: pick two | Enter: open diff\nCtrl-P: stat/diff | Ctrl-L: limit | Ctrl-B: branch | Ctrl-S: status'
+# Ctrl-P names the view it switches to.
+header() {
+    printf 'Tab: Pick two | Enter: Open diff\nCtrl-P: %s | Ctrl-L: limit | Ctrl-B: branch | Ctrl-S: status' "$1"
+}
+FZF_GIT_HEADER_DIFF=$(header diff) FZF_GIT_HEADER_STAT=$(header stat)
+export FZF_GIT_HEADER_DIFF FZF_GIT_HEADER_STAT
 args=
 (($#)) && args=$(printf ' %q' "$@")
 limit="ctrl-l:reload~FZF_QUERY={q} \"\$FZF_GIT_SELF\" --list$args~"
-limit+='+transform-header~
-    printf "%s" "$FZF_GIT_HEADER"
-    [ -z "$FZF_QUERY" ] || printf "\nlimit: %s" "$FZF_QUERY"
+limit+='+transform-header-label~
+    [ -z "$FZF_QUERY" ] || printf " limit: %s " "$FZF_QUERY"
 ~+clear-query'
 
 branch="ctrl-b:execute~\"\$FZF_GIT_SELF\" --branches~"
 branch+="+reload~FZF_QUERY= \"\$FZF_GIT_SELF\" --list$args~"
-branch+='+transform-header~printf "%s" "$FZF_GIT_HEADER"~'
+branch+='+change-header-label()'
 
 changes="ctrl-s:execute~\"\$FZF_GIT_SELF\" --files~"
 
 # The preview label holds the toggle state.
 toggle='ctrl-p:transform:
-    if [ "$FZF_PREVIEW_LABEL" = " diff " ]; then label=stat; else label=diff; fi
-    echo "change-preview-label( $label )+refresh-preview"'
+    if [ "$FZF_PREVIEW_LABEL" = " diff " ]; then label=stat next=DIFF; else label=diff next=STAT; fi
+    echo "change-preview-label( $label )+transform-header(printenv FZF_GIT_HEADER_$next)+refresh-preview"'
 
 # Each log line is "graph date hash refs subject": the hash is the word after the
 # date. Matching any hex word would also take one from the subject, such as
@@ -244,7 +248,7 @@ fi
 
 log "$@" |
     fzf "${fzf_opts[@]}" --ansi --multi=2 --tmux center,90%,90% \
-        --preview-label=" stat " --bind "$toggle" --header="$FZF_GIT_HEADER" --bind "$limit" --bind "$branch" --bind "$changes" \
+        --preview-label=" stat " --bind "$toggle" --header="$FZF_GIT_HEADER_DIFF" --bind "$limit" --bind "$branch" --bind "$changes" \
         --input-label="Search Commit${NNN_PIPE:+ · n3}" \
         --bind 'enter:execute:
             hashes=$(sed -nE "s/$FZF_GIT_HASH_RE/\1/p" {+f})

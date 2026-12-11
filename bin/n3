@@ -87,7 +87,7 @@ export NNN_FIFO
     mkfifo "$NNN_FIFO"
 )
 
-export NNN_PLUG='p:preview-tui;f:fzplug;a:bb-z;r:bb-rex;h:bb-fzhist;g:bb-fzgit'
+export NNN_PLUG='p:preview-tui;f:fzcd;a:bb-z;r:bb-rex;h:bb-fzhist;g:bb-fzgit'
 export NNN_TRASH=trash # x trashes via macOS /usr/bin/trash; X still deletes
 export NNN_PREVIEWBG='#fffffe,#0e1118' # Rex preview background (light,dark), one step off merino
 

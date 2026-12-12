@@ -22,21 +22,21 @@ $(B DESCRIPTION)
     it uses the bare $(I ~/.dotfiles) repo.
 
     Without $(U git-log-args), when $(B git status) shows changes it starts in the
-    $(B Ctrl-S) list, and $(B Esc) goes to the log.
+    $(B Ctrl-S) list.
 
     To limit the commits, type $(B git log) arguments in the search bar and press
     $(B Ctrl-L), e.g. $(I --since=1.week), $(I --author=bb), $(I '-S text') or $(I '-- path').
     They add to $(U git-log-args); $(B Ctrl-L) on an empty search bar removes them.
 
     $(B Ctrl-B) lists local and remote branches, newest first. $(B Enter) switches to
-    the branch, tracking it first if it is only on a remote, and $(B Esc) goes back.
-    Either way the log reloads without the $(B Ctrl-L) limit.
+    the branch, tracking it first if it is only on a remote. $(B Ctrl-S) goes to
+    the log and $(B Esc) quits. After a switch or $(B Ctrl-S) the log reloads without the $(B Ctrl-L) limit.
 
     $(B Ctrl-S) (status) lists changed files as $(B git diff --stat) does and previews their diff against $(I HEAD).
     A clean tree shows git's $(B status) message instead. $(B Enter)
     opens the diff of all of them in git's pager and $(B Ctrl-E) edits the file in $(I \$EDITOR)
-    $(I '(default: nvim)'); quitting either returns to the list, and $(B Esc) goes
-    back. The dotfiles repo leaves out untracked files.
+    $(I '(default: nvim)'); quitting either returns to the list. $(B Ctrl-S) switches
+    between the list and the log, $(B Ctrl-B) opens the branches and $(B Esc) quits. The dotfiles repo leaves out untracked files.
 
 $(B OPTIONS)
     $(B -h)             Show this help message
@@ -122,7 +122,9 @@ changed_files() {
     export FZF_GIT_BASE FZF_GIT_INDEX=$tmp/index FZF_GIT_UNTRACKED=$untracked
     stat_list "$FZF_GIT_BASE" |
         fzf "${fzf_opts[@]}" --no-tmux --read0 --ansi --delimiter=$'\x1f' --with-nth=2 --with-shell 'bash -c' \
-            --input-label="Changed Files" --header="Enter: diff all | Ctrl-E: edit | Esc: back" \
+            --input-label="Changed Files" --header="Enter: diff all | Ctrl-E: edit | Ctrl-S: log | Ctrl-B: branch | Esc: quit" \
+            --bind 'ctrl-b:become("$FZF_GIT_SELF" --branches)' \
+            --bind 'ctrl-s:become(true)' \
             --preview '
                 if [[ -n {1} ]]; then
                     GIT_INDEX_FILE=$FZF_GIT_INDEX git diff --color=always "$FZF_GIT_BASE" -- ":(literal)"{1}
@@ -140,7 +142,7 @@ changed_files() {
             --bind 'ctrl-e:execute(
                 # a deleted file has nothing to edit
                 [[ ! -e {1} ]] || ${EDITOR:-nvim} {1}
-            )+refresh-preview' || true
+            )+refresh-preview'
 }
 
 log() {
@@ -156,8 +158,9 @@ switch_branch() {
         refs/heads refs/remotes |
         sed '/^$/d' | column -ts $'\t' |
         fzf "${fzf_opts[@]}" --no-tmux --with-nth=2.. --input-label="Switch Branch" \
-            --header="Enter: switch | Esc: back" \
-            --preview 'git log --color=always --oneline --decorate --graph -n 100 {1} --') || return 0
+            --header="Enter: switch | Ctrl-S: log | Esc: quit" \
+            --bind 'ctrl-s:become(true)' \
+            --preview 'git log --color=always --oneline --decorate --graph -n 100 {1} --') || return
     ref=${ref%% *}
     case $ref in
     refs/heads/*) git switch "${ref#refs/heads/}" ;;
@@ -169,7 +172,9 @@ switch_branch() {
             git switch --track "${ref#refs/remotes/}"
         fi
         ;;
-    esac || read -rp "Press Enter to return " _
+    esac || { read -rp "Press Enter to return " _; return 0; }
+    # tells the log to reload
+    [[ -z $ref || -z ${FZF_GIT_QUIT-} ]] || echo r >"$FZF_GIT_QUIT"
 }
 
 case $mode in
@@ -214,11 +219,20 @@ limit+='+transform-header-label~
     [ -z "$FZF_QUERY" ] || printf " limit: %s " "$FZF_QUERY"
 ~+clear-query'
 
-branch="ctrl-b:execute~\"\$FZF_GIT_SELF\" --branches~"
-branch+="+reload~FZF_QUERY= \"\$FZF_GIT_SELF\" --list$args~"
-branch+='+change-header-label()'
-
-changes="ctrl-s:execute~\"\$FZF_GIT_SELF\" --files~"
+# The status and branch lists exit non-zero on Esc, which quits the log too: "q"
+# in this file. "r" is a switched branch, which reloads the log.
+FZF_GIT_QUIT=$(mktemp) || exit
+FZF_GIT_ARGS=$args
+export FZF_GIT_QUIT FZF_GIT_ARGS
+trap 'rm -f "$FZF_GIT_QUIT"' EXIT
+after='+transform~
+    case $(cat "$FZF_GIT_QUIT") in
+    *q*) echo abort ;;
+    *r*) : >"$FZF_GIT_QUIT"
+        printf %s "change-header-label()+reload:FZF_QUERY= \"\$FZF_GIT_SELF\" --list$FZF_GIT_ARGS" ;;
+    esac~'
+branch="ctrl-b:execute~\"\$FZF_GIT_SELF\" --branches || echo q >\"\$FZF_GIT_QUIT\"~$after"
+changes="ctrl-s:execute~\"\$FZF_GIT_SELF\" --files || echo q >\"\$FZF_GIT_QUIT\"~$after"
 
 # The preview label holds the toggle state.
 toggle='ctrl-p:transform:
@@ -241,9 +255,9 @@ export FZF_GIT_PICK='
     fi
 '
 
-# Start on the changed files when there are any; leaving them shows the log.
+# Start on the changed files when there are any: Ctrl-S shows the log, Esc quits.
 if (($# == 0)) && [[ -n $(git status --porcelain --untracked-files="$untracked" 2>/dev/null) ]]; then
-    "$FZF_GIT_SELF" --files
+    "$FZF_GIT_SELF" --files || exit 0
 fi
 
 log "$@" |

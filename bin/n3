@@ -87,7 +87,7 @@ export NNN_FIFO
     mkfifo "$NNN_FIFO"
 )
 
-export NNN_PLUG='p:amazebb/preview-tui;f:amazebb/fzpicker;a:amazebb/z;s:amazebb/finder;x:amazebb/rex;r:amazebb/fzhist;g:amazebb/fzgit;l:-amazebb/ql'
+export NNN_PLUG='p:amazebb/preview-tui;f:amazebb/fzpicker;a:amazebb/z;s:amazebb/finder;x:amazebb/rex;r:amazebb/fzhist;g:amazebb/fzgit;l:-!&ql "$nnn" # Quick Look the hovered file (macOS)'
 export NNN_TRASH=trash # x trashes via macOS /usr/bin/trash; X still deletes
 export NNN_PREVIEWBG='#fffffe,#0e1118' # Rex preview background (light,dark), one step off merino
 

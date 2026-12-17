@@ -204,8 +204,8 @@ fzf --disabled --ansi --multi \
       echo "unbind(change)+change-prompt(2. fzf> )+enable-search+transform-query:echo \{q} > $_FZ_TMP/r; cat $_FZ_TMP/f"' \
     --prompt '1. ripgrep> ' \
     --delimiter : \
-    --header 'CTRL-T: Switch between ripgrep/fzf
-ALT-A: Select-all, ALT-D: Deselect-all, CTRL-P: Toggle-preview' \
+    --header '^T: Switch between ripgrep/fzf
+ALT-A: Select-all, ALT-D: Deselect-all, ^P: Toggle-preview' \
     --style full \
     --layout=reverse-list \
     --preview "$PREVIEW" \

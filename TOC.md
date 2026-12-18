@@ -12,6 +12,7 @@
 - [fext](#fext)
 - [fix-symlinks](#fix-symlinks)
 - [fz](#fz)
+- [fzf-git](#fzf-git)
 - [ghostty-theme](#ghostty-theme)
 - [gitea-cli](#gitea-cli)
 - [iplot](#iplot)
@@ -347,7 +348,7 @@
     <b>fz</b> - Search text interactively with ripgrep and fzf
 
 <b>SYNOPSIS</b>
-    <b>fz [-h] [-l] [-i] [-g [true|false]] [-o option] [-r option]</b> <u>pattern</u> [<u>path</u>]
+    <b>fz [-h] [-l] [-i] [-H] [-g [true|false]] [-o option] [-r option]</b> <u>pattern</u> [<u>path</u>]
 
 <b>DESCRIPTION</b>
     Interactive text search across configured directories using ripgrep
@@ -374,6 +375,10 @@
 
     <b>-i</b>, <b>--ignore-git-dir</b>
                 Skip <b>.git</b> directories. Shorthand for <b>-o '-g=!.git'</b>.
+
+    <b>-H</b>, <b>--hidden</b>
+                Also search hidden files and directories. Files listed by
+                git are searched either way.
 
     <b>-o</b> <u>option</u>   Pass an arbitrary option through to ripgrep
                 <i>(e.g., -o '-g=!.git' to skip .git folders)</i>. May be
@@ -423,6 +428,56 @@
     List the default search folders
 
         fz -l
+</pre>
+
+## [fzf-git](https://github.com/amazebb/scripts/blob/master/bin/fzf-git)
+
+<pre>
+<b>NAME</b>
+    <b>fzf-git</b> - Search the git log, compare commits or switch branches with fzf
+
+<b>SYNOPSIS</b>
+    <b>fzf-git [-h]</b> [<u>git-log-args</u>...]
+
+<b>DESCRIPTION</b>
+    Lists commits as a graph in <b>fzf</b> and previews the highlighted commit's
+    message and diffstat. <b>Ctrl-P</b> toggles between the diffstat and the full
+    diff. <b>Tab</b> selects up to two commits: two show the diff from the older to
+    the newer.
+    <b>Enter</b> opens the diff in git's pager; quitting the pager returns to the
+    list, and <b>Esc</b> leaves it. Inside a git repo it uses that repo; elsewhere
+    it uses the bare <i>~/.dotfiles</i> repo.
+
+    Without <u>git-log-args</u>, when <b>git status</b> shows changes it starts in the
+    <b>Ctrl-S</b> list.
+
+    To limit the commits, type <b>git log</b> arguments in the search bar and press
+    <b>Ctrl-L</b>, e.g. <i>--since=1.week</i>, <i>--author=bb</i>, <i>-S text</i> or <i>-- path</i>.
+    They add to <u>git-log-args</u>; <b>Ctrl-L</b> on an empty search bar removes them.
+
+    <b>Ctrl-B</b> lists local and remote branches, newest first. <b>Enter</b> switches to
+    the branch, tracking it first if it is only on a remote. <b>Ctrl-S</b> goes to
+    the log and <b>Esc</b> quits. After a switch or <b>Ctrl-S</b> the log reloads without the <b>Ctrl-L</b> limit.
+
+    <b>Ctrl-S</b> (status) lists changed files as <b>git diff --stat</b> does and previews their diff against <i>HEAD</i>.
+    A clean tree shows git's <b>status</b> message instead. <b>Enter</b>
+    opens the diff of all of them in git's pager and <b>Ctrl-E</b> edits the file in <i>$EDITOR</i>
+    <i>(default: nvim)</i>; quitting either returns to the list. <b>Ctrl-S</b> switches
+    between the list and the log, <b>Ctrl-B</b> opens the branches and <b>Esc</b> quits. The dotfiles repo leaves out untracked files.
+
+<b>OPTIONS</b>
+    <b>-h</b>             Show this help message
+
+    [<u>git-log-args</u>]  Passed to <b>git log</b> <i>(default: none)</i>
+
+<b>EXAMPLES</b>
+    Search the history
+
+        fzf-git
+
+    Search the last week
+
+        fzf-git --since=1.week
 </pre>
 
 ## [ghostty-theme](https://github.com/amazebb/scripts/blob/master/bin/ghostty-theme)
@@ -572,14 +627,14 @@
 
 <pre>
 <b>NAME</b>
-    <b>n3</b> - Launch nnn with preview-tui
+    <b>n3</b> - Launch nnn with amazebb/preview-tui
 
 <b>SYNOPSIS</b>
     <b>n3 [-h] [-t]</b> [<u>nnn-args</u>...]
 
 <b>DESCRIPTION</b>
-    Launches <b>nnn</b> with the preview-tui plugin.
-    In Ghostty 1.3+, preview-tui opens a native split (Cmd+D /
+    Launches <b>nnn</b> with the amazebb/preview-tui plugin.
+    In Ghostty 1.3+, amazebb/preview-tui opens a native split (Cmd+D /
     new_split:right) via a dedicated AppleScript. Kitty uses native
     splits. Pass <b>-t</b> or set <b>N3_TMUX=1</b> to wrap nnn in tmux
     instead. Refuses to run when already inside an nnn subshell.
@@ -883,9 +938,9 @@
     <u>action</u>    One of the following
 
               <i>turntable</i>  Mini on line-in with the Amp Pro following it
-              <i>tv</i>         play preset 1 on the Amp Pro, which must be saved
+              <i>tv</i>         Play preset 1 on the Amp Pro, which must be saved
                          with HDMI and the home theater group
-              <i>status</i>     print a JSON array with the <i>ip</i>, <i>player</i> and <i>group</i>
+              <i>status</i>     Print a JSON array with the <i>ip</i>, <i>player</i> and <i>group</i>
                          of each device
 
 <b>EXAMPLES</b>

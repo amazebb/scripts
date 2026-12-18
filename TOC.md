@@ -395,6 +395,8 @@
     <b>ALT-A</b>       Select all results
     <b>ALT-D</b>       Deselect all results
     <b>CTRL-P</b>      Toggle preview pane
+    <b>CTRL-S</b>      Sort the loaded results by file; again for the original order.
+                 Ignored while results are still loading
     <b>ENTER</b>       Open in nvim (single) or quickfix (multi); returns to fzf
     <b>CTRL-O</b>      Same as ENTER
 

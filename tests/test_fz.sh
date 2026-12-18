@@ -35,4 +35,12 @@ h_adds_hidden() { [[ $(<"$TMP/opts") == *--hidden* ]]; }
 t "fz skips hidden files by default" no_hidden_by_default
 "$BIN/fz" -H pattern "$TMP" >/dev/null 2>&1
 t "fz -H searches hidden files" h_adds_hidden
+
+# CTRL-S sorts from a cache that only a finished search leaves behind
+ctrl_s_sorts_the_cache() { [[ $(<"$TMP/args") == *ctrl-s:transform*sort* ]]; }
+cache_needs_a_finished_search() { [[ $(<"$TMP/args") == *"tee "*rg.part*"&& mv"*rg.part*/rg* ]]; }
+shim fzf 'printf "%s" "$*" >"$TMP/args"'
+"$BIN/fz" pattern "$TMP" >/dev/null 2>&1
+t "fz binds CTRL-S to sort the cached results" ctrl_s_sorts_the_cache
+t "fz caches a search only once it has finished" cache_needs_a_finished_search
 exit $FAILED

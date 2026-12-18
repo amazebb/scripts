@@ -57,6 +57,8 @@ $(B KEYBINDINGS)
     $(B ALT-A)       Select all results
     $(B ALT-D)       Deselect all results
     $(B CTRL-P)      Toggle preview pane
+    $(B CTRL-S)      Sort the loaded results by file; again for the original order.
+                 Ignored while results are still loading
     $(B ENTER)       Open in nvim (single) or quickfix (multi); returns to fzf
     $(B CTRL-O)      Same as ENTER
 
@@ -193,7 +195,10 @@ rg_search() {
     fi
 }
 
-RELOAD_CMD="$(typeset -f rg_search); rg_search {q}"
+# The finished output is cached for CTRL-S; a reload killed part way leaves no cache,
+# so a partial list is never sorted.
+RELOAD_CMD="$(typeset -f rg_search); rm -f \$_FZ_TMP/rg \$_FZ_TMP/sorted
+    set -o pipefail; rg_search {q} | tee \$_FZ_TMP/rg.part && mv \$_FZ_TMP/rg.part \$_FZ_TMP/rg"
 RELOAD="reload:$RELOAD_CMD"
 OPENER='(( FZF_SELECT_COUNT == 0 )) && nvim {1} +{2} || nvim +cw -q {+f}'
 BAT_OPTS='--theme=TwoDark --style=full --wrap=character --color=always'
@@ -206,13 +211,16 @@ fzf --disabled --ansi --multi \
     --bind "enter:execute($OPENER)+reload($RELOAD_CMD)" \
     --bind "ctrl-o:execute($OPENER)+reload($RELOAD_CMD)" \
     --bind 'alt-a:select-all,alt-d:deselect-all,ctrl-p:toggle-preview' \
+    --bind 'ctrl-s:transform:[[ -e $_FZ_TMP/rg ]] || exit
+      if [[ -e $_FZ_TMP/sorted ]]; then rm "$_FZ_TMP/sorted"; echo "reload:cat $_FZ_TMP/rg"
+      else touch "$_FZ_TMP/sorted"; echo "reload:LC_ALL=C sort -s -t: -k1,1 $_FZ_TMP/rg"; fi' \
     --bind 'ctrl-t:transform:[[ ! $FZF_PROMPT =~ ripgrep ]] &&
       echo "rebind(change)+change-prompt(1. ripgrep> )+disable-search+transform-query:echo \{q} > $_FZ_TMP/f; cat $_FZ_TMP/r" ||
       echo "unbind(change)+change-prompt(2. fzf> )+enable-search+transform-query:echo \{q} > $_FZ_TMP/r; cat $_FZ_TMP/f"' \
     --prompt '1. ripgrep> ' \
     --delimiter : \
     --header '^T: Switch between ripgrep/fzf
-ALT-A: Select-all, ALT-D: Deselect-all, ^P: Toggle-preview' \
+ALT-A: Select-all, ALT-D: Deselect-all, ^P: Toggle-preview, ^S: Sort by file' \
     --style full \
     --layout=reverse-list \
     --preview "$PREVIEW" \

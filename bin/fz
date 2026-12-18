@@ -150,7 +150,9 @@ PATTERN="$1"
 FILES_MODE="false"
 for o in "${OPTS[@]}"; do [[ $o == "--files" ]] && FILES_MODE="true"; done
 if [[ -n "$2" ]]; then
-    FOLDERS=("$2")
+    # rg_search cd's into each folder, so a relative path would stop resolving
+    [[ -d "$2" ]] || warn "Not a directory: $2"
+    FOLDERS=("$(cd "$2" && pwd)")
     [[ -z "$GIT_EXPLICIT" ]] && GIT_TRACKED="false"
 fi
 

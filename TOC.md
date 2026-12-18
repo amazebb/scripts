@@ -393,7 +393,6 @@
 <b>KEYBINDINGS</b>
     <b>CTRL-T</b>      Switch between ripgrep and fzf filtering
     <b>ALT-A</b>       Select all results
-    <b>ALT-D</b>       Deselect all results
     <b>CTRL-P</b>      Toggle preview pane
     <b>CTRL-S</b>      Sort the loaded results by file; again for the original order.
                  Ignored while results are still loading

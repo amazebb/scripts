@@ -26,4 +26,13 @@ shim fzf 'printf "%s" "$_FZ_FOLDERS_STR" >"$TMP/folders"'
 (cd "$TMP" && "$BIN/fz" pattern sub >/dev/null 2>&1)
 t "fz makes a relative path absolute" relative_path_is_absolute
 t "fz rejects a path that is not a directory" no_such_dir_is_rejected
+
+# hidden files are searched only with -H
+shim fzf 'printf "%s" "$_FZ_OPTS_STR" >"$TMP/opts"'
+no_hidden_by_default() { [[ $(<"$TMP/opts") != *--hidden* ]]; }
+h_adds_hidden() { [[ $(<"$TMP/opts") == *--hidden* ]]; }
+"$BIN/fz" pattern "$TMP" >/dev/null 2>&1
+t "fz skips hidden files by default" no_hidden_by_default
+"$BIN/fz" -H pattern "$TMP" >/dev/null 2>&1
+t "fz -H searches hidden files" h_adds_hidden
 exit $FAILED

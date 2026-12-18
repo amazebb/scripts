@@ -10,7 +10,7 @@ $(B NAME)
     $(B fz) - Search text interactively with ripgrep and fzf
 
 $(B SYNOPSIS)
-    $(B "fz [-h] [-l] [-i] [-g [true|false]] [-o option] [-r option]") $(U pattern) [$(U path)]
+    $(B "fz [-h] [-l] [-i] [-H] [-g [true|false]] [-o option] [-r option]") $(U pattern) [$(U path)]
 
 $(B DESCRIPTION)
     Interactive text search across configured directories using ripgrep
@@ -37,6 +37,10 @@ $(B OPTIONS)
 
     $(B -i), $(B --ignore-git-dir)
                 Skip $(B .git) directories. Shorthand for $(B -o '-g=!.git').
+
+    $(B -H), $(B --hidden)
+                Also search hidden files and directories. Files listed by
+                git are searched either way.
 
     $(B -o) $(U option)   Pass an arbitrary option through to ripgrep
                 $(I "(e.g., -o '-g=!.git' to skip .git folders)"). May be
@@ -95,7 +99,7 @@ noargs $#
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 PRE_RG=(--pre "$SCRIPT_DIR/_pre-rg" --pre-glob '*.{pdf}')
 FOLDERS=(~ ~/.local/share/scripts ~/.local/share/zsh/site-functions/dotfiles ~/.local/share/zsh/prompt)
-OPTS=(--hidden --column --line-number --no-heading --color=always --smart-case --stats)
+OPTS=(--column --line-number --no-heading --color=always --smart-case --stats)
 GIT_TRACKED="true"
 GIT_EXPLICIT=""
 
@@ -120,6 +124,7 @@ while (($#)); do
             GIT_TRACKED="true"
         fi
         ;;
+    -H | --hidden) OPTS+=(--hidden) ;;
     -i | --ignore-git-dir) OPTS+=("-g=!.git") ;;
     -o)
         (($# < 2)) && warn "Error: -o requires a valid argument"

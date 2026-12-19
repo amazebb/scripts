@@ -3,11 +3,23 @@
 # https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md#configuration-file
 case "$1" in
 *.pdf)
-    if [ -s "$1" ]; then
-        exec pdftotext "$1" -
-    else
-        exec cat
+    [ -s "$1" ] || exec cat
+    # The text is extracted once per file version: rg runs this on every PDF at every
+    # keystroke. The key covers the path, mtime and size, so an edited PDF is re-read.
+    # GNU stat goes first: its -f means the file system, and would print that for BSD's form.
+    cache=${XDG_CACHE_HOME:-$HOME/.cache}/fz-pdf
+    key=$(printf '%s\n%s' "$1" "$(stat -c '%Y %s' "$1" 2>/dev/null || stat -f '%m %z' "$1")" |
+        { shasum 2>/dev/null || sha1sum 2>/dev/null || cksum; } | cut -d' ' -f1)
+    [ -r "$cache/$key" ] && exec cat "$cache/$key"
+    # an unwritable cache still searches the PDF, just without caching it
+    mkdir -p "$cache" 2>/dev/null || exec pdftotext "$1" - 2>/dev/null
+    tmp=$cache/$key.$$
+    # errors (encrypted, corrupt) stay out of the search stream; move into place when whole
+    if pdftotext "$1" "$tmp" 2>/dev/null; then
+        mv "$tmp" "$cache/$key"
+        exec cat "$cache/$key"
     fi
+    rm -f "$tmp"
     ;;
 *)
     case $(file -b "$1") in

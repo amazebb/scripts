@@ -26,6 +26,30 @@ pre_rg_uses_content_type() {
   [[ $(echo plain | "$BIN/_pre-rg" "$TMP/x-Zstandard.txt" 2>&1) == plain ]]
 }
 
+# a PDF is extracted once, and extraction errors stay out of the output
+pre_rg_caches_pdf_text() {
+  local pdf=$TMP/c.pdf
+  echo x >"$pdf"
+  rm -f "$TMP/ptcalls"
+  shim pdftotext 'echo run >>"$TMP/ptcalls"; echo "page text" >"$2"'
+  XDG_CACHE_HOME=$TMP/cache "$BIN/_pre-rg" "$pdf" >/dev/null
+  [[ $(XDG_CACHE_HOME=$TMP/cache "$BIN/_pre-rg" "$pdf") == "page text" && $(wc -l <"$TMP/ptcalls") -eq 1 ]]
+}
+pre_rg_hides_pdf_errors() {
+  local pdf=$TMP/bad.pdf
+  echo x >"$pdf"
+  shim pdftotext 'echo "Syntax Error" >&2; exit 1'
+  [[ -z $(XDG_CACHE_HOME=$TMP/cache2 "$BIN/_pre-rg" "$pdf" 2>&1) ]]
+}
+# an unwritable cache still searches the PDF
+pre_rg_searches_without_a_cache() {
+  local pdf=$TMP/n.pdf
+  echo x >"$pdf"
+  : >"$TMP/notadir"
+  shim pdftotext 'echo "page text"'
+  [[ $(XDG_CACHE_HOME=$TMP/notadir "$BIN/_pre-rg" "$pdf") == "page text" ]]
+}
+
 # the link name is a literal, not a glob
 fix_symlinks_literal_name() {
   local d=$TMP/fs
@@ -64,6 +88,9 @@ list_scripts_docstring() {
 t "disk-useage -e excludes every pattern" du_excludes_all
 t "disk-useage -d prints no stray value" du_no_stray_value
 t "_pre-rg ignores the filename when sniffing" pre_rg_uses_content_type
+t "_pre-rg extracts a PDF once" pre_rg_caches_pdf_text
+t "_pre-rg keeps pdftotext errors out of the output" pre_rg_hides_pdf_errors
+t "_pre-rg searches a PDF when the cache is unwritable" pre_rg_searches_without_a_cache
 t "fix-symlinks matches names literally" fix_symlinks_literal_name
 if need ghostty-theme timeout; then
   shim ghostty 'echo Foo'

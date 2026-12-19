@@ -204,13 +204,17 @@ BAT_OPTS='--theme=TwoDark --style=full --wrap=character --color=always'
 # Pass flag and line as separate words so preview works under zsh (no word-splitting).
 PREVIEW='HL={2}; case {1} in *.pdf) "'"$SCRIPT_DIR"'/_pre-rg" {1} | nl -ba -w1 -s" " | bat '"$BAT_OPTS"' ${HL:+--highlight-line} ${HL:+"$HL"} ;; *) bat '"$BAT_OPTS"' ${HL:+--highlight-line} ${HL:+"$HL"} {1} ;; esac'
 
+# Sort the matches only: rg --stats ends the output with a blank line and the summary,
+# which stays at the end instead of sorting to the top.
+SORT_CMD="{ awk '!NF{exit} 1' \$_FZ_TMP/rg | LC_ALL=C sort -s -t: -k1,1; awk '!NF{s=1} s' \$_FZ_TMP/rg; }"
+
 fzf --disabled --ansi --multi \
     --bind "start:$RELOAD" --bind "change:$RELOAD" \
     --bind "enter:execute($OPENER)+reload($RELOAD_CMD)" \
     --bind 'ctrl-x:toggle-all,ctrl-p:toggle-preview' \
     --bind 'ctrl-s:transform:[[ -e $_FZ_TMP/rg ]] || exit
       if [[ -e $_FZ_TMP/sorted ]]; then rm "$_FZ_TMP/sorted"; echo "reload:cat $_FZ_TMP/rg"
-      else touch "$_FZ_TMP/sorted"; echo "reload:LC_ALL=C sort -s -t: -k1,1 $_FZ_TMP/rg"; fi' \
+      else touch "$_FZ_TMP/sorted"; echo "reload:'"$SORT_CMD"'"; fi' \
     --bind 'ctrl-t:transform:[[ ! $FZF_PROMPT =~ ripgrep ]] &&
       echo "rebind(change)+change-prompt(1. ripgrep> )+disable-search+transform-query:echo \{q} > $_FZ_TMP/f; cat $_FZ_TMP/r" ||
       echo "unbind(change)+change-prompt(2. fzf> )+enable-search+transform-query:echo \{q} > $_FZ_TMP/r; cat $_FZ_TMP/f"' \

@@ -43,4 +43,13 @@ shim fzf 'printf "%s" "$*" >"$TMP/args"'
 "$BIN/fz" pattern "$TMP" >/dev/null 2>&1
 t "fz binds CTRL-S to sort the cached results" ctrl_s_sorts_the_cache
 t "fz caches a search only once it has finished" cache_needs_a_finished_search
+
+# running CTRL-S's transform and its reload sorts the matches and keeps rg's summary last
+shim fzf 'printf "a:2\nb:1\n\n2 matches\n" >"$_FZ_TMP/rg"
+for a; do case $a in ctrl-s:transform:*)
+  r=$(bash -c "${a#ctrl-s:transform:}"); bash -c "${r#reload:}" >"$TMP/sorted" ;;
+esac; done'
+"$BIN/fz" pattern "$TMP" >/dev/null 2>&1
+summary_stays_last() { [[ $(<"$TMP/sorted") == $'a:2\nb:1\n\n2 matches' ]]; }
+t "fz CTRL-S sorts the matches and keeps the summary last" summary_stays_last
 exit $FAILED

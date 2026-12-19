@@ -86,4 +86,11 @@ copies_file_and_line() { [[ $(<"$TMP/with") == "f.txt:7" ]]; }
 copies_file_alone() { [[ $(<"$TMP/without") == "f.txt" ]]; }
 t "fz CTRL-O copies file:line" copies_file_and_line
 t "fz CTRL-O copies just the file when there is no line" copies_file_alone
+
+# several paths are all searched
+shim fzf 'printf "%s" "$_FZ_FOLDERS_STR" >"$TMP/folders"'
+mkdir -p "$TMP/a" "$TMP/b"
+"$BIN/fz" pattern "$TMP/a" "$TMP/b" >/dev/null 2>&1
+all_paths_are_searched() { [[ $(<"$TMP/folders") == "$TMP/a $TMP/b " ]]; }
+t "fz searches every path given" all_paths_are_searched
 exit $FAILED

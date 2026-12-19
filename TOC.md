@@ -348,7 +348,7 @@
     <b>fz</b> - Search text interactively with ripgrep and fzf
 
 <b>SYNOPSIS</b>
-    <b>fz [-h] [-l] [-i] [-H] [-g [true|false]] [-o option] [-r option]</b> <u>pattern</u> [<u>path</u>]
+    <b>fz [-h] [-l] [-i] [-H] [-g [true|false]] [-o option] [-r option]</b> <u>pattern</u> [<u>path</u> ...]
 
 <b>DESCRIPTION</b>
     Interactive text search across configured directories using ripgrep
@@ -356,7 +356,7 @@
     ripgrep and fzf filtering modes, opening results in nvim, and
     building quickfix lists from multiple selections.
 
-    If <u>path</u> is given, the search is restricted to that directory;
+    If one or more <u>path</u> are given, the search is restricted to those directories;
     otherwise the built-in folder list is searched (see <b>-l</b>).
 
     Folders marked <b>Git</b> by <b>-l</b> are inside a git work tree; for those,
@@ -405,9 +405,10 @@
 
         fz pattern
 
-    Search for 'pattern' under a specific directory
+    Search for 'pattern' under specific directories
 
         fz pattern ~/projects/foo
+        fz pattern ~/projects/foo ~/notes
 
     Also preprocess .docx files through _pre-rg
 

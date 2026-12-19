@@ -224,7 +224,7 @@ ENTER_CMD="$(typeset -f rg_search); if [[ -e \$_FZ_TMP/sorted ]]; then rm -f \$_
     else $RELOAD_BODY; fi"
 RELOAD="reload:$RELOAD_CMD"
 OPENER='(( FZF_SELECT_COUNT == 0 )) && nvim {1} +{2} || nvim +cw -q {+f}'
-BAT_OPTS='--theme=TwoDark --style=full,-header-filesize --decorations=always --wrap=never --color=always'
+BAT_OPTS='--theme=auto:system --theme-dark=TwoDark --theme-light=OneHalfLight --style=full,-header-filesize --decorations=always --wrap=never --color=always'
 # Only one screen is shown, the match in its middle: a whole large file makes fzf lag.
 # The 3 is bat's header. --files output has no line number, so it shows the first screen.
 # Pass flag and line as separate words so preview works under zsh (no word-splitting).

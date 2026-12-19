@@ -52,4 +52,15 @@ esac; done'
 "$BIN/fz" pattern "$TMP" >/dev/null 2>&1
 summary_stays_last() { [[ $(<"$TMP/sorted") == $'a:2\nb:1\n\n2 matches' ]]; }
 t "fz CTRL-S sorts the matches and keeps the summary last" summary_stays_last
+
+# the git file list is built on the first reload only
+shim dotfiles '[ "$1" = ls-files ] && echo a.txt >>"$TMP/lsfiles"; exit 0'
+shim rg 'exit 0'
+shim fzf 'for a; do case $a in start:reload:*)
+  bash -c "${a#start:reload:}"; wc -l <"$TMP/lsfiles" >"$TMP/first"
+  bash -c "${a#start:reload:}"; wc -l <"$TMP/lsfiles" >"$TMP/second" ;;
+esac; done'
+"$BIN/fz" pattern >/dev/null 2>&1
+file_list_built_once() { [[ $(<"$TMP/first") -gt 0 && $(<"$TMP/first") == "$(<"$TMP/second")" ]]; }
+t "fz builds the git file list once per run" file_list_built_once
 exit $FAILED

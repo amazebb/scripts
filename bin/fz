@@ -172,18 +172,25 @@ export _FZ_TMP
 trap 'rm -rf "$_FZ_TMP"' EXIT
 
 rg_search() {
-    local folders pre_rg opts d f paths=()
+    local folders pre_rg opts d f list=$_FZ_TMP/paths paths=()
     eval "folders=($_FZ_FOLDERS_STR)"
     eval "pre_rg=($_FZ_PRE_RG_STR)"
     eval "opts=($_FZ_OPTS_STR)"
-    for d in "${folders[@]}"; do
-        cd "$d" || continue
-        if [[ $_FZ_GIT_TRACKED == "true" ]] && dotfiles --print-status >/dev/null 2>&1; then
-            while IFS= read -r f; do paths+=("$d/$f"); done < <(dotfiles ls-files)
-        else
-            paths+=("$d")
-        fi
-    done
+    # The search paths are built once per run, then read back on every reload. The file is
+    # moved into place when complete, so a reload killed part way leaves no half-list.
+    if [[ ! -e $list ]]; then
+        : >"$list.part"
+        for d in "${folders[@]}"; do
+            cd "$d" || continue
+            if [[ $_FZ_GIT_TRACKED == "true" ]] && dotfiles --print-status >/dev/null 2>&1; then
+                dotfiles ls-files | while IFS= read -r f; do printf '%s\n' "$d/$f"; done >>"$list.part"
+            else
+                printf '%s\n' "$d" >>"$list.part"
+            fi
+        done
+        mv "$list.part" "$list"
+    fi
+    while IFS= read -r f; do paths+=("$f"); done <"$list"
     ((${#paths[@]})) || return 0
     # --files takes no pattern; a stray one would be read as another path
     if [[ $_FZ_FILES == "true" ]]; then

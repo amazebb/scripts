@@ -56,7 +56,7 @@ $(B KEYBINDINGS)
     $(B CTRL-T)      Switch between ripgrep and fzf filtering
     $(B CTRL-X)      Invert the selection (selects all when none is selected)
     $(B CTRL-P)      Toggle preview pane
-    $(B CTRL-/)      Toggle line wrapping in the preview
+    $(B CTRL-/)      Toggle line wrapping in the list and the preview
     $(B CTRL-O)      Copy the file and line of the focused result as file:line
     $(B CTRL-S)      Sort the loaded results by file; again for the original order.
                  Ignored while results are still loading
@@ -241,7 +241,7 @@ fzf --disabled --ansi --multi \
     --bind "start:$RELOAD" --bind "change:$RELOAD" \
     --bind "enter:execute($OPENER)+reload($ENTER_CMD)" \
     "${COPY_BIND[@]}" \
-    --bind 'ctrl-x:toggle-all,ctrl-p:toggle-preview,ctrl-/:toggle-preview-wrap' \
+    --bind 'ctrl-x:toggle-all,ctrl-p:toggle-preview,ctrl-/:toggle-wrap+toggle-preview-wrap' \
     --bind 'ctrl-s:transform:[[ -e $_FZ_TMP/rg ]] || exit
       if [[ -e $_FZ_TMP/sorted ]]; then rm "$_FZ_TMP/sorted"; echo "reload:cat $_FZ_TMP/rg"
       else touch "$_FZ_TMP/sorted"; echo "reload:'"$SORT_CMD"'"; fi' \
@@ -255,5 +255,5 @@ fzf --disabled --ansi --multi \
     --style full \
     --layout=reverse-list \
     --preview "$PREVIEW" \
-    --preview-window '~3,+{2}+3/3,50%,wrap-word,right,<50(up,85%,border-bottom)' \
+    --preview-window '~3,+{2}+3/3,50%,nowrap,right,<50(up,85%,border-bottom)' \
     --query "$PATTERN"

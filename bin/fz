@@ -56,6 +56,7 @@ $(B KEYBINDINGS)
     $(B CTRL-T)      Switch between ripgrep and fzf filtering
     $(B CTRL-X)      Invert the selection (selects all when none is selected)
     $(B CTRL-P)      Toggle preview pane
+    $(B CTRL-/)      Toggle line wrapping in the preview
     $(B CTRL-S)      Sort the loaded results by file; again for the original order.
                  Ignored while results are still loading
     $(B ENTER)       Open in nvim (single) or quickfix (multi); returns to fzf
@@ -218,7 +219,7 @@ SORT_CMD="{ awk '!NF{exit} 1' \$_FZ_TMP/rg | LC_ALL=C sort -s -t: -k1,1; awk '!N
 fzf --disabled --ansi --multi \
     --bind "start:$RELOAD" --bind "change:$RELOAD" \
     --bind "enter:execute($OPENER)+reload($RELOAD_CMD)" \
-    --bind 'ctrl-x:toggle-all,ctrl-p:toggle-preview' \
+    --bind 'ctrl-x:toggle-all,ctrl-p:toggle-preview,ctrl-/:toggle-preview-wrap' \
     --bind 'ctrl-s:transform:[[ -e $_FZ_TMP/rg ]] || exit
       if [[ -e $_FZ_TMP/sorted ]]; then rm "$_FZ_TMP/sorted"; echo "reload:cat $_FZ_TMP/rg"
       else touch "$_FZ_TMP/sorted"; echo "reload:'"$SORT_CMD"'"; fi' \
@@ -228,7 +229,7 @@ fzf --disabled --ansi --multi \
     --prompt '1. ripgrep> ' \
     --delimiter : \
     --header '^T: Switch between ripgrep/fzf
-^X: Invert-selection, ^P: Toggle-preview, ^S: Sort by file' \
+^X: Invert-selection, ^P: Toggle-preview, ^/: Toggle-wrap, ^S: Sort by file' \
     --style full \
     --layout=reverse-list \
     --preview "$PREVIEW" \

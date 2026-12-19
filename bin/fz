@@ -54,12 +54,11 @@ $(B OPTIONS)
 
 $(B KEYBINDINGS)
     $(B CTRL-T)      Switch between ripgrep and fzf filtering
-    $(B ALT-A)       Select all results
+    $(B CTRL-X)      Invert the selection (selects all when none is selected)
     $(B CTRL-P)      Toggle preview pane
     $(B CTRL-S)      Sort the loaded results by file; again for the original order.
                  Ignored while results are still loading
     $(B ENTER)       Open in nvim (single) or quickfix (multi); returns to fzf
-    $(B CTRL-O)      Same as ENTER
 
 $(B EXAMPLES)
     Search for 'pattern' in all configured directories
@@ -208,8 +207,7 @@ PREVIEW='HL={2}; case {1} in *.pdf) "'"$SCRIPT_DIR"'/_pre-rg" {1} | nl -ba -w1 -
 fzf --disabled --ansi --multi \
     --bind "start:$RELOAD" --bind "change:$RELOAD" \
     --bind "enter:execute($OPENER)+reload($RELOAD_CMD)" \
-    --bind "ctrl-o:execute($OPENER)+reload($RELOAD_CMD)" \
-    --bind 'alt-a:select-all,ctrl-p:toggle-preview' \
+    --bind 'ctrl-x:toggle-all,ctrl-p:toggle-preview' \
     --bind 'ctrl-s:transform:[[ -e $_FZ_TMP/rg ]] || exit
       if [[ -e $_FZ_TMP/sorted ]]; then rm "$_FZ_TMP/sorted"; echo "reload:cat $_FZ_TMP/rg"
       else touch "$_FZ_TMP/sorted"; echo "reload:LC_ALL=C sort -s -t: -k1,1 $_FZ_TMP/rg"; fi' \
@@ -219,7 +217,7 @@ fzf --disabled --ansi --multi \
     --prompt '1. ripgrep> ' \
     --delimiter : \
     --header '^T: Switch between ripgrep/fzf
-ALT-A: Select-all, ^P: Toggle-preview, ^S: Sort by file' \
+^X: Invert-selection, ^P: Toggle-preview, ^S: Sort by file' \
     --style full \
     --layout=reverse-list \
     --preview "$PREVIEW" \

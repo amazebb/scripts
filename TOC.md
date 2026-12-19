@@ -392,12 +392,11 @@
 
 <b>KEYBINDINGS</b>
     <b>CTRL-T</b>      Switch between ripgrep and fzf filtering
-    <b>ALT-A</b>       Select all results
+    <b>CTRL-X</b>      Invert the selection (selects all when none is selected)
     <b>CTRL-P</b>      Toggle preview pane
     <b>CTRL-S</b>      Sort the loaded results by file; again for the original order.
                  Ignored while results are still loading
     <b>ENTER</b>       Open in nvim (single) or quickfix (multi); returns to fzf
-    <b>CTRL-O</b>      Same as ENTER
 
 <b>EXAMPLES</b>
     Search for 'pattern' in all configured directories

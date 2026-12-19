@@ -31,9 +31,9 @@ pre_rg_caches_pdf_text() {
   local pdf=$TMP/c.pdf
   echo x >"$pdf"
   rm -f "$TMP/ptcalls"
-  shim pdftotext 'echo run >>"$TMP/ptcalls"; echo "page text" >"$2"'
+  shim pdftotext 'echo run >>"$TMP/ptcalls"; printf "one\n\ftwo\n\f" >"$2"'
   XDG_CACHE_HOME=$TMP/cache "$BIN/_pre-rg" "$pdf" >/dev/null
-  [[ $(XDG_CACHE_HOME=$TMP/cache "$BIN/_pre-rg" "$pdf") == "page text" && $(wc -l <"$TMP/ptcalls") -eq 1 ]]
+  [[ $(XDG_CACHE_HOME=$TMP/cache "$BIN/_pre-rg" "$pdf") == $'[page 1]\none\n[page 2]\ntwo' && $(wc -l <"$TMP/ptcalls") -eq 1 ]]
 }
 pre_rg_hides_pdf_errors() {
   local pdf=$TMP/bad.pdf
@@ -46,8 +46,8 @@ pre_rg_searches_without_a_cache() {
   local pdf=$TMP/n.pdf
   echo x >"$pdf"
   : >"$TMP/notadir"
-  shim pdftotext 'echo "page text"'
-  [[ $(XDG_CACHE_HOME=$TMP/notadir "$BIN/_pre-rg" "$pdf") == "page text" ]]
+  shim pdftotext 'printf "one\n\f"'
+  [[ $(XDG_CACHE_HOME=$TMP/notadir "$BIN/_pre-rg" "$pdf") == $'[page 1]\none' ]]
 }
 
 # the link name is a literal, not a glob

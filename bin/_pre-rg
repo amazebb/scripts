@@ -1,25 +1,36 @@
 #!/usr/bin/env sh
 # Pre-process PDFs, ZSDs for fz, ripgrep
 # https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md#configuration-file
+
+# pdftotext ends each page with a form feed: turn those into "[page N]" lines, so a hit
+# shows its page
+pages() {
+    awk 'BEGIN { RS = "\f" } { rec[NR] = $0 }
+        END { n = NR; if (rec[n] == "") n--
+              for (i = 1; i <= n; i++) printf "[page %d]\n%s", i, rec[i] }'
+}
 case "$1" in
 *.pdf)
     [ -s "$1" ] || exec cat
     # The text is extracted once per file version: rg runs this on every PDF at every
-    # keystroke. The key covers the path, mtime and size, so an edited PDF is re-read.
+    # keystroke. The key covers the path, mtime and size, so an edited PDF is re-read, and
+    # starts with "pages" so text cached without the page markers is not reused.
     # GNU stat goes first: its -f means the file system, and would print that for BSD's form.
     cache=${XDG_CACHE_HOME:-$HOME/.cache}/fz-pdf
-    key=$(printf '%s\n%s' "$1" "$(stat -c '%Y %s' "$1" 2>/dev/null || stat -f '%m %z' "$1")" |
+    key=$(printf 'pages\n%s\n%s' "$1" "$(stat -c '%Y %s' "$1" 2>/dev/null || stat -f '%m %z' "$1")" |
         { shasum 2>/dev/null || sha1sum 2>/dev/null || cksum; } | cut -d' ' -f1)
     [ -r "$cache/$key" ] && exec cat "$cache/$key"
     # an unwritable cache still searches the PDF, just without caching it
-    mkdir -p "$cache" 2>/dev/null || exec pdftotext "$1" - 2>/dev/null
+    mkdir -p "$cache" 2>/dev/null || { pdftotext "$1" - 2>/dev/null | pages; exit 0; }
     tmp=$cache/$key.$$
     # errors (encrypted, corrupt) stay out of the search stream; move into place when whole
-    if pdftotext "$1" "$tmp" 2>/dev/null; then
+    if pdftotext "$1" "$tmp.raw" 2>/dev/null; then
+        pages <"$tmp.raw" >"$tmp"
+        rm -f "$tmp.raw"
         mv "$tmp" "$cache/$key"
         exec cat "$cache/$key"
     fi
-    rm -f "$tmp"
+    rm -f "$tmp.raw"
     ;;
 *)
     case $(file -b "$1") in

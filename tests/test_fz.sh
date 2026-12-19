@@ -73,4 +73,17 @@ esac; done'
 "$BIN/fz" pattern >/dev/null 2>&1
 enter_keeps_the_sort() { [[ $(<"$TMP/entered") == $'a:2\nb:1' ]]; }
 t "fz keeps a sorted list sorted after ENTER" enter_keeps_the_sort
+
+# CTRL-O copies file:line, or just the file when there is no line
+shim pbcopy 'cat >"$TMP/clip"'
+shim fzf 'for a; do case $a in ctrl-o:execute-silent*)
+  c=${a#ctrl-o:execute-silent(}; c=${c%)}; c=${c//\{1\}/f.txt}
+  bash -c "${c//\{2\}/7}"; cp "$TMP/clip" "$TMP/with"
+  bash -c "${c//\{2\}/}"; cp "$TMP/clip" "$TMP/without" ;;
+esac; done'
+"$BIN/fz" pattern >/dev/null 2>&1
+copies_file_and_line() { [[ $(<"$TMP/with") == "f.txt:7" ]]; }
+copies_file_alone() { [[ $(<"$TMP/without") == "f.txt" ]]; }
+t "fz CTRL-O copies file:line" copies_file_and_line
+t "fz CTRL-O copies just the file when there is no line" copies_file_alone
 exit $FAILED

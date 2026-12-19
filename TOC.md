@@ -395,6 +395,7 @@
     <b>CTRL-X</b>      Invert the selection (selects all when none is selected)
     <b>CTRL-P</b>      Toggle preview pane
     <b>CTRL-/</b>      Toggle line wrapping in the preview
+    <b>CTRL-O</b>      Copy the file and line of the focused result as file:line
     <b>CTRL-S</b>      Sort the loaded results by file; again for the original order.
                  Ignored while results are still loading
     <b>ENTER</b>       Open in nvim (single) or quickfix (multi); returns to fzf

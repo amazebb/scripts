@@ -63,4 +63,14 @@ esac; done'
 "$BIN/fz" pattern >/dev/null 2>&1
 file_list_built_once() { [[ $(<"$TMP/first") -gt 0 && $(<"$TMP/first") == "$(<"$TMP/second")" ]]; }
 t "fz builds the git file list once per run" file_list_built_once
+
+# a sorted list stays sorted after ENTER reloads it
+shim dotfiles 'echo a.txt'
+shim rg 'printf "b:1\na:2\n"'
+shim fzf 'for a; do case $a in enter:*)
+  r=${a#*+reload(}; touch "$_FZ_TMP/sorted"; bash -c "${r%)}" >"$TMP/entered" ;;
+esac; done'
+"$BIN/fz" pattern >/dev/null 2>&1
+enter_keeps_the_sort() { [[ $(<"$TMP/entered") == $'a:2\nb:1' ]]; }
+t "fz keeps a sorted list sorted after ENTER" enter_keeps_the_sort
 exit $FAILED

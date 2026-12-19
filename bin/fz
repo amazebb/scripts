@@ -201,10 +201,19 @@ rg_search() {
     fi
 }
 
+# Sort the matches only: rg --stats ends the output with a blank line and the summary,
+# which stays at the end instead of sorting to the top.
+SORT_CMD="{ awk '!NF{exit} 1' \$_FZ_TMP/rg | LC_ALL=C sort -s -t: -k1,1; awk '!NF{s=1} s' \$_FZ_TMP/rg; }"
+
 # The finished output is cached for CTRL-S; a reload killed part way leaves no cache,
 # so a partial list is never sorted.
-RELOAD_CMD="$(typeset -f rg_search); rm -f \$_FZ_TMP/rg \$_FZ_TMP/sorted
+RELOAD_BODY="rm -f \$_FZ_TMP/rg \$_FZ_TMP/sorted
     set -o pipefail; rg_search {q} | tee \$_FZ_TMP/rg.part && mv \$_FZ_TMP/rg.part \$_FZ_TMP/rg"
+RELOAD_CMD="$(typeset -f rg_search); $RELOAD_BODY"
+# After ENTER keep a sorted list sorted: search to the cache first, then sort it
+ENTER_CMD="$(typeset -f rg_search); if [[ -e \$_FZ_TMP/sorted ]]; then rm -f \$_FZ_TMP/rg
+    rg_search {q} >\$_FZ_TMP/rg.part && mv \$_FZ_TMP/rg.part \$_FZ_TMP/rg && $SORT_CMD
+    else $RELOAD_BODY; fi"
 RELOAD="reload:$RELOAD_CMD"
 OPENER='(( FZF_SELECT_COUNT == 0 )) && nvim {1} +{2} || nvim +cw -q {+f}'
 BAT_OPTS='--theme=TwoDark --style=full,-header-filesize --decorations=always --wrap=never --color=always'
@@ -212,13 +221,9 @@ BAT_OPTS='--theme=TwoDark --style=full,-header-filesize --decorations=always --w
 # Pass flag and line as separate words so preview works under zsh (no word-splitting).
 PREVIEW='HL={2}; case {1} in *.pdf) "'"$SCRIPT_DIR"'/_pre-rg" {1} | nl -ba -w1 -s" " | bat '"$BAT_OPTS"' ${HL:+--highlight-line} ${HL:+"$HL"} ;; *) bat '"$BAT_OPTS"' ${HL:+--highlight-line} ${HL:+"$HL"} {1} ;; esac'
 
-# Sort the matches only: rg --stats ends the output with a blank line and the summary,
-# which stays at the end instead of sorting to the top.
-SORT_CMD="{ awk '!NF{exit} 1' \$_FZ_TMP/rg | LC_ALL=C sort -s -t: -k1,1; awk '!NF{s=1} s' \$_FZ_TMP/rg; }"
-
 fzf --disabled --ansi --multi \
     --bind "start:$RELOAD" --bind "change:$RELOAD" \
-    --bind "enter:execute($OPENER)+reload($RELOAD_CMD)" \
+    --bind "enter:execute($OPENER)+reload($ENTER_CMD)" \
     --bind 'ctrl-x:toggle-all,ctrl-p:toggle-preview,ctrl-/:toggle-preview-wrap' \
     --bind 'ctrl-s:transform:[[ -e $_FZ_TMP/rg ]] || exit
       if [[ -e $_FZ_TMP/sorted ]]; then rm "$_FZ_TMP/sorted"; echo "reload:cat $_FZ_TMP/rg"

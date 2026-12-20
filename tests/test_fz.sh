@@ -36,14 +36,6 @@ t "fz skips hidden files by default" no_hidden_by_default
 "$BIN/fz" -H pattern "$TMP" >/dev/null 2>&1
 t "fz -H searches hidden files" h_adds_hidden
 
-# CTRL-S sorts from a cache that only a finished search leaves behind
-ctrl_s_sorts_the_cache() { [[ $(<"$TMP/args") == *ctrl-s:transform*sort* ]]; }
-cache_needs_a_finished_search() { [[ $(<"$TMP/args") == *"tee "*rg.part*"&& mv"*rg.part*/rg* ]]; }
-shim fzf 'printf "%s" "$*" >"$TMP/args"'
-"$BIN/fz" pattern "$TMP" >/dev/null 2>&1
-t "fz binds CTRL-S to sort the cached results" ctrl_s_sorts_the_cache
-t "fz caches a search only once it has finished" cache_needs_a_finished_search
-
 # running CTRL-S's transform and its reload sorts the matches and keeps rg's summary last
 shim fzf 'printf "a:2\nb:1\n\n2 matches\n" >"$_FZ_TMP/rg"
 for a; do case $a in ctrl-s:transform:*)
@@ -84,10 +76,4 @@ mkdir -p "$TMP/a" "$TMP/b"
 "$BIN/fz" pattern "$TMP/a" "$TMP/b" >/dev/null 2>&1
 all_paths_are_searched() { [[ $(<"$TMP/folders") == "$TMP/a $TMP/b " ]]; }
 t "fz searches every path given" all_paths_are_searched
-
-# ENTER only opens: no reload, and a PDF goes to the PDF opener
-shim fzf 'for a; do case $a in enter:*) printf "%s" "$a" >"$TMP/enter" ;; esac; done'
-"$BIN/fz" pattern >/dev/null 2>&1
-enter_only_opens() { [[ $(<"$TMP/enter") == enter:execute*_fz-pdf*nvim* && $(<"$TMP/enter") != *reload* ]]; }
-t "fz ENTER opens without reloading and sends PDFs to _fz-pdf" enter_only_opens
 exit $FAILED

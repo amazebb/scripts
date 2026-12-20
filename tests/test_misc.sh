@@ -50,6 +50,38 @@ pre_rg_searches_without_a_cache() {
   [[ $(XDG_CACHE_HOME=$TMP/notadir "$BIN/_pre-rg" "$pdf") == $'[page 1]\none' ]]
 }
 
+# a PDF hit opens in a viewer at its page, taken from the [page N] lines before the hit
+wait_for() { local i; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [[ -s $1 ]] && return 0; sleep 0.1; done; return 1; }
+fz_pdf_opens_at_the_hits_page() {
+  local pdf=$TMP/v.pdf
+  echo x >"$pdf"
+  rm -f "$TMP/zargs"
+  shim pdftotext 'printf "a\n\fb1\nb2\n\fc\n\f" >"$2"'
+  shim zathura 'echo "$*" >"$TMP/zargs"'
+  XDG_CACHE_HOME=$TMP/vcache "$BIN/_fz-pdf" "$pdf" 5
+  wait_for "$TMP/zargs" && [[ $(<"$TMP/zargs") == "-P 2 $pdf" ]]
+}
+fz_pdf_defaults_to_page_one() {
+  local pdf=$TMP/w.pdf
+  echo x >"$pdf"
+  rm -f "$TMP/zargs"
+  shim pdftotext 'printf "a\n\f" >"$2"'
+  shim zathura 'echo "$*" >"$TMP/zargs"'
+  XDG_CACHE_HOME=$TMP/vcache "$BIN/_fz-pdf" "$pdf"
+  wait_for "$TMP/zargs" && [[ $(<"$TMP/zargs") == "-P 1 $pdf" ]]
+}
+
+# Preview wants the page label, so position 154 in a PDF with 12 unnumbered pages is "142"
+fz_pdf_gives_the_page_label() {
+  need "_fz-pdf label" jq || return 0
+  shim qpdf 'cat <<JSON
+{"pagelabels":[{"index":0,"label":{"/P":"u:FM-","/S":"/D","/St":1}},
+ {"index":7,"label":{"/S":"/r","/St":1}},{"index":12,"label":{"/S":"/D","/St":1}}]}
+JSON'
+  [[ $("$BIN/_fz-pdf" -l x.pdf 3) == FM-3 && $("$BIN/_fz-pdf" -l x.pdf 9) == ii &&
+     $("$BIN/_fz-pdf" -l x.pdf 154) == 142 ]]
+}
+
 # the link name is a literal, not a glob
 fix_symlinks_literal_name() {
   local d=$TMP/fs
@@ -91,6 +123,9 @@ t "_pre-rg ignores the filename when sniffing" pre_rg_uses_content_type
 t "_pre-rg extracts a PDF once" pre_rg_caches_pdf_text
 t "_pre-rg keeps pdftotext errors out of the output" pre_rg_hides_pdf_errors
 t "_pre-rg searches a PDF when the cache is unwritable" pre_rg_searches_without_a_cache
+t "_fz-pdf opens a viewer at the page of the hit" fz_pdf_opens_at_the_hits_page
+t "_fz-pdf defaults to page 1 without a line" fz_pdf_defaults_to_page_one
+t "_fz-pdf turns a page position into its label" fz_pdf_gives_the_page_label
 t "fix-symlinks matches names literally" fix_symlinks_literal_name
 if need ghostty-theme timeout; then
   shim ghostty 'echo Foo'

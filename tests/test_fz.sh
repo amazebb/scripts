@@ -88,6 +88,6 @@ t "fz searches every path given" all_paths_are_searched
 # ENTER only opens: no reload, and a PDF goes to the PDF opener
 shim fzf 'for a; do case $a in enter:*) printf "%s" "$a" >"$TMP/enter" ;; esac; done'
 "$BIN/fz" pattern >/dev/null 2>&1
-enter_only_opens() { [[ $(<"$TMP/enter") == enter:execute*nvim* && $(<"$TMP/enter") != *reload* ]]; }
-t "fz ENTER opens without reloading" enter_only_opens
+enter_only_opens() { [[ $(<"$TMP/enter") == enter:execute*_fz-pdf*nvim* && $(<"$TMP/enter") != *reload* ]]; }
+t "fz ENTER opens without reloading and sends PDFs to _fz-pdf" enter_only_opens
 exit $FAILED

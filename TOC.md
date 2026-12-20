@@ -398,7 +398,10 @@
     <b>CTRL-O</b>      Copy the file and line of the focused result as file:line
     <b>CTRL-S</b>      Sort the loaded results by file; again for the original order.
                  Ignored while results are still loading
-    <b>ENTER</b>       Open in nvim (single) or quickfix (multi); returns to fzf
+    <b>ENTER</b>       Open in nvim (single) or quickfix (multi); returns to fzf.
+                 A PDF opens in a viewer at the hit's page: zathura, sioyek,
+                 mupdf, evince or okular if installed, else Preview (needs the
+                 Accessibility permission), or a Chromium browser
 
 <b>EXAMPLES</b>
     Search for 'pattern' in all configured directories

@@ -1,0 +1,80 @@
+#!/usr/bin/env sh
+# Open a PDF at the page of a fz hit: _fz-pdf file [line]
+# line is the hit's line in _pre-rg's text, whose "[page N]" lines give the page.
+# _fz-pdf -l file page prints the page's label (the printed number), for tests.
+
+has() { command -v "$1" >/dev/null 2>&1; }
+
+# Preview's Go to Page takes a page label, not the page's position in the file: a PDF with
+# a cover and contents numbers its 154th page 142 or "xii". qpdf reads the label ranges
+# and jq turns the position into the label; either missing leaves the position.
+page_label() {
+    label=
+    if has qpdf && has jq; then
+        label=$(qpdf --json --json-key=pagelabels "$1" 2>/dev/null | jq -r --argjson p "$2" '
+            def roman($n): [[1000,"m"],[900,"cm"],[500,"d"],[400,"cd"],[100,"c"],[90,"xc"],
+                [50,"l"],[40,"xl"],[10,"x"],[9,"ix"],[5,"v"],[4,"iv"],[1,"i"]]
+                | reduce .[] as $r ({n: $n, s: ""}; until(.n < $r[0]; .s += $r[1] | .n -= $r[0])) | .s;
+            ($p - 1) as $i
+            | ((.pagelabels // []) | map(select(.index <= $i)) | last) as $e
+            | if $e == null then empty else
+                ($e.label["/S"]) as $s
+                | (($e.label["/St"] // 1) + $i - $e.index) as $n
+                | (($e.label["/P"] // "") | sub("^u:"; "")) as $pre
+                | $pre + (if $s == "/D" then ($n | tostring)
+                          elif $s == "/r" then roman($n)
+                          elif $s == "/R" then (roman($n) | ascii_upcase)
+                          else "" end)
+              end' 2>/dev/null)
+    fi
+    printf '%s\n' "${label:-$2}"
+}
+[ "$1" = -l ] && { page_label "$2" "$3"; exit 0; }
+
+file=$1
+line=${2:-}
+here=$(dirname "$0")
+
+page=1
+if [ -n "$line" ]; then
+    p=$("$here/_pre-rg" "$file" | head -n "$line" | grep '^\[page ' | tail -n 1 | tr -dc '0-9')
+    [ -n "$p" ] && page=$p
+fi
+
+# viewers with a page option on the command line, left running so fz is not held
+launch() { "$@" >/dev/null 2>&1 & }
+if has zathura; then launch zathura -P "$page" "$file"; exit 0; fi
+if has sioyek; then launch sioyek --page "$page" "$file"; exit 0; fi
+if has mupdf; then launch mupdf "$file" "$page"; exit 0; fi
+if has evince; then launch evince -i "$page" "$file"; exit 0; fi
+if has okular; then launch okular -p "$page" "$file"; exit 0; fi
+
+if has open; then
+    # Preview has no page option: its Go to Page dialog is driven through System Events,
+    # which needs the Accessibility permission (a menu bar read fails without it)
+    if osascript -e 'tell application "System Events" to tell process "Finder" to count of menu bars' >/dev/null 2>&1; then
+        # the label goes into AppleScript text: keep only characters a page label uses
+        label=$(page_label "$file" "$page" | tr -cd '[:alnum:]._-')
+        open -a Preview "$file" &&
+            osascript <<APPLESCRIPT && exit 0
+tell application "Preview" to activate
+delay 1
+tell application "System Events" to tell process "Preview"
+    keystroke "g" using {option down, command down}
+    delay 0.4
+    keystroke "$label"
+    keystroke return
+end tell
+APPLESCRIPT
+    fi
+    # browsers read the page from the URL
+    case $file in /*) abs=$file ;; *) abs=$PWD/$file ;; esac
+    url=file://$(printf '%s' "$abs" | sed -e 's/%/%25/g' -e 's/ /%20/g' -e 's/#/%23/g' -e 's/?/%3F/g')#page=$page
+    for b in "Google Chrome" Chromium Brave\ Browser "Microsoft Edge"; do
+        open -Ra "$b" 2>/dev/null && exec open -a "$b" "$url"
+    done
+    exec open "$file"
+fi
+has xdg-open && exec xdg-open "$file"
+echo "no PDF viewer found" >&2
+exit 1

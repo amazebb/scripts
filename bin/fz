@@ -215,14 +215,10 @@ SORT_CMD="{ awk '!NF{exit} 1' \$_FZ_TMP/rg | LC_ALL=C sort -s -t: -k1,1; awk '!N
 
 # The finished output is cached for CTRL-S; a reload killed part way leaves no cache,
 # so a partial list is never sorted.
-RELOAD_BODY="rm -f \$_FZ_TMP/rg \$_FZ_TMP/sorted
+RELOAD_CMD="$(typeset -f rg_search); rm -f \$_FZ_TMP/rg \$_FZ_TMP/sorted
     set -o pipefail; rg_search {q} | tee \$_FZ_TMP/rg.part && mv \$_FZ_TMP/rg.part \$_FZ_TMP/rg"
-RELOAD_CMD="$(typeset -f rg_search); $RELOAD_BODY"
-# After ENTER keep a sorted list sorted: search to the cache first, then sort it
-ENTER_CMD="$(typeset -f rg_search); if [[ -e \$_FZ_TMP/sorted ]]; then rm -f \$_FZ_TMP/rg
-    rg_search {q} >\$_FZ_TMP/rg.part && mv \$_FZ_TMP/rg.part \$_FZ_TMP/rg && $SORT_CMD
-    else $RELOAD_BODY; fi"
 RELOAD="reload:$RELOAD_CMD"
+# ENTER only opens: nothing is reloaded or searched again, whatever the file
 OPENER='(( FZF_SELECT_COUNT == 0 )) && nvim {1} +{2} || nvim +cw -q {+f}'
 BAT_OPTS='--theme=auto:system --theme-dark=TwoDark --theme-light=OneHalfLight --style=full,-header-filesize --decorations=always --wrap=never --color=always'
 # Only one screen is shown, the match in its middle: a whole large file makes fzf lag.
@@ -240,7 +236,7 @@ COPY_BIND=()
 
 fzf --disabled --ansi --multi \
     --bind "start:$RELOAD" --bind "change:$RELOAD" \
-    --bind "enter:execute($OPENER)+reload($ENTER_CMD)" \
+    --bind "enter:execute($OPENER)" \
     "${COPY_BIND[@]}" \
     --bind 'ctrl-x:toggle-all,ctrl-p:toggle-preview,ctrl-/:toggle-wrap+toggle-preview-wrap' \
     --bind 'ctrl-s:transform:[[ -e $_FZ_TMP/rg ]] || exit

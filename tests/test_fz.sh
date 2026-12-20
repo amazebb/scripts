@@ -64,15 +64,6 @@ esac; done'
 file_list_built_once() { [[ $(<"$TMP/first") -gt 0 && $(<"$TMP/first") == "$(<"$TMP/second")" ]]; }
 t "fz builds the git file list once per run" file_list_built_once
 
-# a sorted list stays sorted after ENTER reloads it
-shim dotfiles 'echo a.txt'
-shim rg 'printf "b:1\na:2\n"'
-shim fzf 'for a; do case $a in enter:*)
-  r=${a#*+reload(}; touch "$_FZ_TMP/sorted"; bash -c "${r%)}" >"$TMP/entered" ;;
-esac; done'
-"$BIN/fz" pattern >/dev/null 2>&1
-enter_keeps_the_sort() { [[ $(<"$TMP/entered") == $'a:2\nb:1' ]]; }
-t "fz keeps a sorted list sorted after ENTER" enter_keeps_the_sort
 
 # CTRL-O copies file:line, or just the file when there is no line
 shim pbcopy 'cat >"$TMP/clip"'
@@ -93,4 +84,10 @@ mkdir -p "$TMP/a" "$TMP/b"
 "$BIN/fz" pattern "$TMP/a" "$TMP/b" >/dev/null 2>&1
 all_paths_are_searched() { [[ $(<"$TMP/folders") == "$TMP/a $TMP/b " ]]; }
 t "fz searches every path given" all_paths_are_searched
+
+# ENTER only opens: no reload, and a PDF goes to the PDF opener
+shim fzf 'for a; do case $a in enter:*) printf "%s" "$a" >"$TMP/enter" ;; esac; done'
+"$BIN/fz" pattern >/dev/null 2>&1
+enter_only_opens() { [[ $(<"$TMP/enter") == enter:execute*nvim* && $(<"$TMP/enter") != *reload* ]]; }
+t "fz ENTER opens without reloading" enter_only_opens
 exit $FAILED

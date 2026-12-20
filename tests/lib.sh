@@ -31,7 +31,7 @@ t() {
 # shim NAME BODY: put an executable NAME on PATH that runs BODY
 shim() {
   mkdir -p "$TMP/shim"
-  printf '#!/bin/sh\n%s\n' "$2" >"$TMP/shim/$1"
+  printf '#!/usr/bin/env bash\n%s\n' "$2" >"$TMP/shim/$1"
   chmod +x "$TMP/shim/$1"
   PATH="$TMP/shim:$PATH"
 }

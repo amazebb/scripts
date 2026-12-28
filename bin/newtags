@@ -14,7 +14,8 @@ $(B SYNOPSIS)
 
 $(B DESCRIPTION)
     Compares the Universal Ctags symbols of each changed file before and after,
-    and prints the added ones as $(I 'file:line: kind name (scope)').
+    and prints the added ones as $(I 'file:line: kind name (scope)'),
+    sorted by file, then kind, then line.
     A symbol that moved or whose body changed is not listed.
 
 $(B OPTIONS)
@@ -92,7 +93,7 @@ while IFS= read -r -d '' status; do
     awk -F'\t' -v file="$cdup$to" '
         { key = $1 FS $2 FS $3 }
         FILENAME == ARGV[1] { old[key]; next }
-        !(key in old) { print file ":" $4 ": " $1 " " $2 ($3 == "" ? "" : " (" $3 ")") }
-    ' <(tags "$before") <(tags "$after")
+        !(key in old) { print $1 FS $4 FS file ":" $4 ": " $1 " " $2 ($3 == "" ? "" : " (" $3 ")") }
+    ' <(tags "$before") <(tags "$after") | sort -t $'\t' -k1,1 -k2,2n | cut -f3-
     rm -rf "$tmp/old" "$tmp/new"
 done < <(git diff --name-status -z -M "$old" ${new:+"$new"} -- "$@")

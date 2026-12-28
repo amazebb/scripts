@@ -746,7 +746,8 @@
 
 <b>DESCRIPTION</b>
     Compares the Universal Ctags symbols of each changed file before and after,
-    and prints the added ones as <i>file:line: kind name (scope)</i>.
+    and prints the added ones as <i>file:line: kind name (scope)</i>,
+    sorted by file, then kind, then line.
     A symbol that moved or whose body changed is not listed.
 
 <b>OPTIONS</b>

@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# List the symbols (functions, structs, members, macros...) a git change adds
+
+# shellcheck disable=SC2016
+source "$(dirname "$0")/common.sh"
+
+usage() {
+    cat <<EOF
+$(B NAME)
+    $(B newtags) - List the symbols a git change adds
+
+$(B SYNOPSIS)
+    $(B "newtags [-h]") [$(U old) [$(U new)]] [-- $(U path)...]
+
+$(B DESCRIPTION)
+    Compares the Universal Ctags symbols of each changed file before and after,
+    and prints the added ones as $(I 'file:line: kind name (scope)').
+    A symbol that moved or whose body changed is not listed.
+
+$(B OPTIONS)
+    $(B -h)             Show this help message
+
+    $(U old)            Revision to compare from $(I '(default: HEAD)')
+
+    $(U new)            Revision to compare to $(I '(default: the work tree)')
+
+    $(U path)           Limit to these paths
+
+$(B EXAMPLES)
+    Uncommitted additions, as a Neovim quickfix list
+
+        nvim -q =(newtags)
+
+    What the last commit added
+
+        newtags HEAD^ HEAD
+EOF
+}
+
+revs=()
+while (($#)); do
+    case $1 in
+    -h)
+        usage
+        exit 0
+        ;;
+    --)
+        shift
+        break
+        ;;
+    -*) warn "Unknown option: $1" ;;
+    *) revs+=("$1") ;;
+    esac
+    shift
+done
+
+ctags --version 2>/dev/null | grep -q 'Universal Ctags' || warn "newtags needs universal-ctags"
+top=$(git rev-parse --show-toplevel) || exit
+cdup=$(git rev-parse --show-cdup)
+old=${revs[0]-HEAD} new=${revs[1]-}
+# a root commit has no parent and a new repo no HEAD: compare with the empty tree
+git rev-parse -q --verify "$old^{tree}" >/dev/null || old=$(git hash-object -t tree /dev/null)
+
+# a template, as macOS mktemp -d alone ignores TMPDIR
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/newtags.XXXXXX") || exit
+trap 'rm -rf "$tmp"' EXIT
+
+# kind, name, scope and line; the names ctags makes up depend on the file name
+tags() {
+    ctags -G --sort=no --kinds-C=+p -x --_xformat=$'%K\t%N\t%{scope}\t%n' "$1" 2>/dev/null |
+        sed 's/__anon[0-9a-f]*/anon/g'
+}
+
+# diff paths are relative to the top of the work tree, as are the ones given here
+while IFS= read -r -d '' status; do
+    IFS= read -r -d '' from || break
+    to=$from
+    [[ $status != [RC]* ]] || IFS= read -r -d '' to
+    [[ $status != D* ]] || continue
+
+    # copies keep the file name, which tells ctags the language
+    mkdir -p "$tmp/old" "$tmp/new"
+    before=$tmp/old/${from##*/} after=$tmp/new/${to##*/}
+    : >"$before"
+    [[ $status == A* ]] || git show "$old:$from" >"$before"
+    if [[ -n $new ]]; then
+        git show "$new:$to" >"$after"
+    else
+        cp "$top/$to" "$after" 2>/dev/null || continue
+    fi
+
+    awk -F'\t' -v file="$cdup$to" '
+        { key = $1 FS $2 FS $3 }
+        FILENAME == ARGV[1] { old[key]; next }
+        !(key in old) { print file ":" $4 ": " $1 " " $2 ($3 == "" ? "" : " (" $3 ")") }
+    ' <(tags "$before") <(tags "$after")
+    rm -rf "$tmp/old" "$tmp/new"
+done < <(git diff --name-status -z -M "$old" ${new:+"$new"} -- "$@")

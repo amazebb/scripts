@@ -19,6 +19,7 @@
 - [list-scripts](#list-scripts)
 - [n3](#n3)
 - [netmon](#netmon)
+- [newtags](#newtags)
 - [rawsync](#rawsync)
 - [shtoc](#shtoc)
 - [shtomd](#shtomd)
@@ -447,8 +448,8 @@
 
 <b>DESCRIPTION</b>
     Lists commits as a graph in <b>fzf</b> and previews the highlighted commit's
-    message and diffstat. <b>Ctrl-P</b> toggles between the diffstat and the full
-    diff. <b>Tab</b> selects up to two commits: two show the diff from the older to
+    message and diffstat, with any symbols it adds below (see <b>newtags</b>). <b>Ctrl-P</b> toggles between the diffstat and the full
+    diff. <b>Ctrl-O</b> turns the symbols off and on in both lists. <b>Tab</b> selects up to two commits: two show the diff from the older to
     the newer.
     <b>Enter</b> opens the diff in git's pager; quitting the pager returns to the
     list, and <b>Esc</b> leaves it. Inside a git repo it uses that repo; elsewhere
@@ -465,7 +466,8 @@
     the branch, tracking it first if it is only on a remote. <b>Ctrl-S</b> goes to
     the log and <b>Esc</b> quits. After a switch or <b>Ctrl-S</b> the log reloads without the <b>Ctrl-L</b> limit.
 
-    <b>Ctrl-S</b> (status) lists changed files as <b>git diff --stat</b> does and previews their diff against <i>HEAD</i>.
+    <b>Ctrl-S</b> (status) lists changed files as <b>git diff --stat</b> does and previews their diff against <i>HEAD</i>,
+    with any added symbols below.
     A clean tree shows git's <b>status</b> message instead. <b>Enter</b>
     opens the diff of all of them in git's pager and <b>Ctrl-E</b> edits the file in <i>$EDITOR</i>
     <i>(default: nvim)</i>; quitting either returns to the list. <b>Ctrl-S</b> switches
@@ -731,6 +733,39 @@
     <b>local.netmon</b>. Its plist and the instructions for installing,
     checking, stopping and removing it live in
     <i>~/.local/share/scripts/launchd/</i>.
+</pre>
+
+## [newtags](https://github.com/amazebb/scripts/blob/master/bin/newtags)
+
+<pre>
+<b>NAME</b>
+    <b>newtags</b> - List the symbols a git change adds
+
+<b>SYNOPSIS</b>
+    <b>newtags [-h]</b> [<u>old</u> [<u>new</u>]] [-- <u>path</u>...]
+
+<b>DESCRIPTION</b>
+    Compares the Universal Ctags symbols of each changed file before and after,
+    and prints the added ones as <i>file:line: kind name (scope)</i>.
+    A symbol that moved or whose body changed is not listed.
+
+<b>OPTIONS</b>
+    <b>-h</b>             Show this help message
+
+    <u>old</u>            Revision to compare from <i>(default: HEAD)</i>
+
+    <u>new</u>            Revision to compare to <i>(default: the work tree)</i>
+
+    <u>path</u>           Limit to these paths
+
+<b>EXAMPLES</b>
+    Uncommitted additions, as a Neovim quickfix list
+
+        nvim -q =(newtags)
+
+    What the last commit added
+
+        newtags HEAD^ HEAD
 </pre>
 
 ## [rawsync](https://github.com/amazebb/scripts/blob/master/bin/rawsync)

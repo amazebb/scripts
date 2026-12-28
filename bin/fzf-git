@@ -14,8 +14,8 @@ $(B SYNOPSIS)
 
 $(B DESCRIPTION)
     Lists commits as a graph in $(B fzf) and previews the highlighted commit's
-    message and diffstat. $(B Ctrl-P) toggles between the diffstat and the full
-    diff. $(B Tab) selects up to two commits: two show the diff from the older to
+    message and diffstat, with any symbols it adds below (see $(B newtags)). $(B Ctrl-P) toggles between the diffstat and the full
+    diff. $(B Ctrl-O) turns the symbols off and on in both lists. $(B Tab) selects up to two commits: two show the diff from the older to
     the newer.
     $(B Enter) opens the diff in git's pager; quitting the pager returns to the
     list, and $(B Esc) leaves it. Inside a git repo it uses that repo; elsewhere
@@ -32,7 +32,8 @@ $(B DESCRIPTION)
     the branch, tracking it first if it is only on a remote. $(B Ctrl-S) goes to
     the log and $(B Esc) quits. After a switch or $(B Ctrl-S) the log reloads without the $(B Ctrl-L) limit.
 
-    $(B Ctrl-S) (status) lists changed files as $(B git diff --stat) does and previews their diff against $(I HEAD).
+    $(B Ctrl-S) (status) lists changed files as $(B git diff --stat) does and previews their diff against $(I HEAD),
+    with any added symbols below.
     A clean tree shows git's $(B status) message instead. $(B Enter)
     opens the diff of all of them in git's pager and $(B Ctrl-E) edits the file in $(I \$EDITOR)
     $(I '(default: nvim)'); quitting either returns to the list. $(B Ctrl-S) switches
@@ -77,6 +78,32 @@ while (($#)); do
     esac
 done
 
+export FZF_GIT_NEWTAGS=${0%/*}/newtags
+
+# Sets symbols_opts, the fzf options of the second preview: on the events $2 it
+# runs the command $1 and shows only what that prints, Ctrl-O turns it off and on.
+# fzf fills {1} and {+f} in the action text only. TMPDIR is removed on exit, as
+# bg-cancel kills newtags before it can clean up.
+symbols_opts() {
+    local fill toggle
+    fill=$(printf 'bg-cancel+bg-transform~
+        out=
+        export TMPDIR="$FZF_GIT_SYMBOLS_OUT.d"
+        [ -e "$FZF_GIT_QUIT.off" ] || ! mkdir -p "$TMPDIR" || out=$(
+            %s
+        )
+        if [ -n "$out" ]; then
+            printf "%%s\\n" "$out" >"$FZF_GIT_SYMBOLS_OUT"
+            echo show-preview2+refresh-preview2
+        else
+            echo hide-preview2
+        fi~' "$1")
+    toggle='execute-silent~
+        if [ -e "$FZF_GIT_QUIT.off" ]; then rm "$FZF_GIT_QUIT.off"; else : >"$FZF_GIT_QUIT.off"; fi~'
+    symbols_opts=(--preview2-label=" new symbols " --preview2-window=hidden
+        --preview2 'cat "$FZF_GIT_SYMBOLS_OUT"' --bind "$2:$fill" --bind "ctrl-o:$toggle+$fill")
+}
+
 git rev-parse --git-dir >/dev/null 2>&1 || export GIT_DIR=$HOME/.dotfiles GIT_WORK_TREE=$HOME
 # listing untracked files in the dotfiles repo would walk all of $HOME
 untracked=normal
@@ -120,9 +147,14 @@ changed_files() {
     trap 'rm -rf "$tmp"' EXIT
     # Only the diffs read this index: the pager and editor keep the real one.
     export FZF_GIT_BASE FZF_GIT_INDEX=$tmp/index FZF_GIT_UNTRACKED=$untracked
+    export FZF_GIT_SYMBOLS_OUT=$tmp/symbols
+    symbols_opts '
+        [ -z {1} ] ||
+            GIT_INDEX_FILE=$FZF_GIT_INDEX "$FZF_GIT_NEWTAGS" "$FZF_GIT_BASE" -- ":(literal)"{1}
+    ' focus
     stat_list "$FZF_GIT_BASE" |
         fzf "${fzf_opts[@]}" --no-tmux --read0 --ansi --delimiter=$'\x1f' --with-nth=2 --with-shell 'bash -c' \
-            --input-label="Changed Files" --header="RET: diff all | ^E: edit | ^S: log | ^B: branch | Esc: quit" \
+            --input-label="Changed Files" --header=$'RET: diff all | ^E: edit | ^O: symbols\n^S: log | ^B: branch | Esc: quit' \
             --bind 'ctrl-b:become("$FZF_GIT_SELF" --branches)' \
             --bind 'ctrl-s:become(true)' \
             --preview '
@@ -132,6 +164,7 @@ changed_files() {
                     git -c color.status=always status --untracked-files="$FZF_GIT_UNTRACKED"
                 fi
             ' \
+            "${symbols_opts[@]}" \
             --bind 'enter:execute:
                 # the clean tree line has no diff to open
                 [[ -n {1} ]] || exit
@@ -208,7 +241,7 @@ esac
 export FZF_GIT_SELF=$0
 # Ctrl-P names the view it switches to.
 header() {
-    printf 'Tab: Pick two | RET: Open diff\n^P: %s | ^L: limit | ^B: branch | ^S: status' "$1"
+    printf 'Tab: Pick two | RET: Open diff\n^O: symbols | ^P: %s\n^L: limit | ^B: branch | ^S: status' "$1"
 }
 FZF_GIT_HEADER_DIFF=$(header diff) FZF_GIT_HEADER_STAT=$(header stat)
 export FZF_GIT_HEADER_DIFF FZF_GIT_HEADER_STAT
@@ -223,8 +256,9 @@ limit+='+transform-header-label~
 # in this file. "r" is a switched branch, which reloads the log.
 FZF_GIT_QUIT=$(mktemp) || exit
 FZF_GIT_ARGS=$args
-export FZF_GIT_QUIT FZF_GIT_ARGS
-trap 'rm -f "$FZF_GIT_QUIT"' EXIT
+FZF_GIT_SYMBOLS_OUT=$(mktemp) || exit
+export FZF_GIT_QUIT FZF_GIT_ARGS FZF_GIT_SYMBOLS_OUT
+trap 'rm -rf "$FZF_GIT_QUIT" "$FZF_GIT_QUIT.off" "$FZF_GIT_SYMBOLS_OUT"{,.d}' EXIT
 after='+transform~
     case $(cat "$FZF_GIT_QUIT") in
     *q*) echo abort ;;
@@ -255,6 +289,15 @@ export FZF_GIT_PICK='
     fi
 '
 
+symbols_opts '
+    hashes=$(sed -nE "s/$FZF_GIT_HASH_RE/\1/p" {+f})
+    eval "$FZF_GIT_PICK"
+    case $(printf "%s\n" "$hashes" | grep -c .) in
+    1) "$FZF_GIT_NEWTAGS" "$a^" "$a" ;;
+    2) "$FZF_GIT_NEWTAGS" "$a" "$b" ;;
+    esac
+' focus,multi
+
 # Start on the changed files when there are any: Ctrl-S shows the log, Esc quits.
 if (($# == 0)) && [[ -n $(git status --porcelain --untracked-files="$untracked" 2>/dev/null) ]]; then
     "$FZF_GIT_SELF" --files || exit 0
@@ -284,4 +327,5 @@ log "$@" |
             elif [ "$n" = 1 ]; then
                 git show "$mode" --color=always "$a"
             fi
-        '
+        ' \
+        "${symbols_opts[@]}"

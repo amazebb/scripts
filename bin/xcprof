@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Build a C program and profile an interactive run of it with xctrace
+
+# shellcheck disable=SC2016
+source "$(dirname "$0")/common.sh"
+
+usage() {
+    cat <<EOF
+$(B NAME)
+    $(B xcprof) - Build a C program and profile an interactive run of it
+
+$(B SYNOPSIS)
+    $(B "xcprof [-h]") $(U file.c)... [-- $(U args)...]
+    $(B "xcprof -m") $(U program) [$(U args)...]
+
+$(B DESCRIPTION)
+    Builds with debug symbols and call counting, runs the program in this
+    terminal and records it with $(B xctrace) from a new $(B rex) pane, or in the
+    background outside rex. Quit the program normally to get the $(B xctop)
+    report with times and calls. CC, CFLAGS and LDLIBS are honoured.
+
+$(B FILES)
+    \$TMPDIR/xcprof-$(U name)/
+        The trace, call counts and report of the last run of $(U name), the
+        program or the first source file without .c extension.
+
+$(B OPTIONS)
+    $(B -h)             Show this help message
+
+    $(B -m) $(U program)     Rebuild with $(B make -B) in this folder and run $(U program).
+                   It stays instrumented until the next $(B make -B)
+
+    $(U file.c)         Sources to compile into one program
+
+    [$(U args)]         Arguments for the program
+
+$(B EXAMPLES)
+    Profile a small program
+
+        xcprof test.c util.c -- input.txt
+
+    Profile a program built by a Makefile
+
+        xcprof -m ./nnn ~/Code
+EOF
+}
+
+program=
+while (($#)); do
+    case $1 in
+    -h)
+        usage
+        exit 0
+        ;;
+    -m)
+        program=$(argval "$@") || exit 1
+        shift 2
+        break
+        ;;
+    --)
+        shift
+        break
+        ;;
+    -*) warn "Unknown option: $1" ;;
+    *) break ;;
+    esac
+    shift
+done
+
+sources=()
+if [[ -z $program ]]; then
+    noargs $#
+    while (($#)) && [[ $1 != -- ]]; do
+        [[ -f $1 ]] || warn "No such file: $1"
+        sources+=("$1")
+        shift
+    done
+    ((${#sources[@]})) || warn "No source files"
+fi
+[[ $1 != -- ]] || shift
+
+here=$(cd "${0%/*}" && pwd) || exit
+: "${TMPDIR:=/tmp}"
+if [[ $program ]]; then
+    name=${program##*/}
+else
+    name=${sources[0]##*/}
+    name=${name%.c}
+fi
+dir=${TMPDIR%/}/xcprof-$name
+rm -rf "$dir"
+mkdir "$dir" || exit
+count=-fprofile-instr-generate
+
+cc -dynamiclib -o "$dir/gate.dylib" "$here/_xcgate.c" || warn "Cannot build the gate"
+
+if [[ $program ]]; then
+    [[ $program = */* ]] || program=./$program
+    CFLAGS="-g $count $CFLAGS" LDFLAGS="$count $LDFLAGS" make -B || warn "Build failed"
+    [[ -x $program ]] || warn "No such program: $program"
+else
+    program=$dir/$name
+    # shellcheck disable=SC2086
+    ${CC:-cc} -g $count ${CFLAGS:--O2} "${sources[@]}" -o "$program" $LDLIBS || warn "Build failed"
+fi
+
+record=("$here/_xcprof-record" "$dir" "$name")
+if [[ $REX_BLOCK ]]; then
+    rex split --focus=false --split=below -- "${record[@]}" >/dev/null || warn "Cannot open a rex pane"
+else
+    "${record[@]}" >/dev/null &
+fi
+
+# ^C is for the program, carry on to the report
+trap : INT
+XCPROF_DIR=$dir DYLD_INSERT_LIBRARIES=$dir/gate.dylib \
+    LLVM_PROFILE_FILE=$dir/$name.profraw "$program" "$@"
+
+# a script or a protected binary never loads the gate, so end the recording pane
+[[ -s $dir/pid ]] || { touch "$dir/done" && warn "Cannot record $program"; }
+
+info "Saving the trace"
+for ((i = 0; i < 600; i++)); do
+    [[ -e $dir/done ]] && break
+    sleep 0.2
+done
+[[ -d $dir/$name.trace ]] || warn "Nothing recorded, see $dir/record.log"
+
+counts=()
+[[ -s $dir/$name.profraw ]] && counts=(-c "$dir/$name.profraw")
+"$here/xctop" ${counts[@]+"${counts[@]}"} "$dir/$name.trace" >"$dir/report.txt" || exit
+printf '\nFiles in %s\n' "$dir" >>"$dir/report.txt"
+if [[ -t 1 ]]; then
+    ${PAGER:-less} "$dir/report.txt"
+else
+    cat "$dir/report.txt"
+fi
+info "Files in $dir"

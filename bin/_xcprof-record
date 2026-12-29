@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# The second terminal of xcprof: record the program once it has started. Args: dir name
+
+dir=$1 name=$2
+while [[ ! -s $dir/pid ]]; do
+    [[ -d $dir && ! -e $dir/done ]] || exit 1
+    sleep 0.1
+done
+
+note=xcprof.$$
+(notifyutil -1 "$note" >/dev/null && touch "$dir/go") &
+waiter=$!
+
+xctrace record --template 'Time Profiler' --output "$dir/$name.trace" \
+    --notify-tracing-started "$note" --attach "$(<"$dir/pid")" 2>&1 | tee "$dir/record.log"
+
+# let the program run if the recording never started
+kill "$waiter" 2>/dev/null
+touch "$dir/go" "$dir/done"

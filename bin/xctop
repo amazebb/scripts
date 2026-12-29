@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# List the most expensive functions in an Instruments Time Profiler trace
+
+# shellcheck disable=SC2016
+source "$(dirname "$0")/common.sh"
+
+usage() {
+    cat <<EOF
+$(B NAME)
+    $(B xctop) - List the top functions of an Instruments Time Profiler trace
+
+$(B SYNOPSIS)
+    $(B "xctop [-h] [-t] [-n count] [-c profile]") $(U trace)
+
+$(B DESCRIPTION)
+    Prints $(B self) time (in the function itself) and $(B total) time (with what
+    it calls) per function. The source line with the most self time follows
+    when the program has debug symbols.
+
+$(B OPTIONS)
+    $(B -h)             Show this help message
+
+    $(B -t)             Sort by total time $(I '(default: self time)')
+
+    $(B -n) $(U count)       Number of functions $(I '(default: all)')
+
+    $(B -c) $(U profile)     Add a calls column from a .profraw or .profdata of a
+                   program built with $(B -fprofile-instr-generate)
+
+    $(U trace)          A .trace from $(B xctrace record), or its time-profile XML export
+
+$(B EXAMPLES)
+    Read the result in Neovim
+
+        xctop cpu.trace | nvim -
+
+EOF
+}
+
+sort=self count=0 profile=
+while (($#)); do
+    case $1 in
+    -h)
+        usage
+        exit 0
+        ;;
+    -t) sort=total ;;
+    -n)
+        count=$(argval "$@") || exit 1
+        shift
+        ;;
+    -c)
+        profile=$(argval "$@") || exit 1
+        shift
+        ;;
+    --)
+        shift
+        break
+        ;;
+    -*) warn "Unknown option: $1" ;;
+    *) break ;;
+    esac
+    shift
+done
+noargs $#
+[[ $count =~ ^[0-9]+$ ]] || warn "Not a count: $count"
+[[ -e $1 ]] || warn "No such trace: $1"
+
+[[ -z $profile || -f $profile ]] || warn "No such profile: $profile"
+
+tmp=$(mktemp -d) || exit
+trap 'rm -rf "$tmp"' EXIT
+
+xml=$1
+if [[ -d $1 ]]; then
+    xml=$tmp/time-profile.xml
+    xctrace export --input "$1" --output "$xml" \
+        --xpath '/trace-toc/run/data/table[@schema="time-profile"]' >/dev/null || warn "Export failed: $1"
+fi
+
+calls=()
+if [[ -n $profile ]]; then
+    { xcrun llvm-profdata merge -o "$tmp/calls.profdata" "$profile" &&
+        xcrun llvm-profdata show --all-functions "$tmp/calls.profdata" >"$tmp/calls.txt"; } ||
+        warn "Cannot read profile: $profile"
+    calls=("$tmp/calls.txt")
+fi
+
+python3 -I "${0%/*}/_xctop.py" "$xml" "$sort" "$count" ${calls[@]+"${calls[@]}"}

@@ -30,6 +30,8 @@
 - [wxforecast](#wxforecast)
 - [wxnow](#wxnow)
 - [wxradar](#wxradar)
+- [xcprof](#xcprof)
+- [xctop](#xctop)
 
 ## [brewinfo](https://github.com/amazebb/scripts/blob/master/bin/brewinfo)
 
@@ -1298,5 +1300,79 @@
     The whole northeast
 
         wxradar northeast
+</pre>
+
+## [xcprof](https://github.com/amazebb/scripts/blob/master/bin/xcprof)
+
+<pre>
+<b>NAME</b>
+    <b>xcprof</b> - Build a C program and profile an interactive run of it
+
+<b>SYNOPSIS</b>
+    <b>xcprof [-h]</b> <u>file.c</u>... [-- <u>args</u>...]
+    <b>xcprof -m</b> <u>program</u> [<u>args</u>...]
+
+<b>DESCRIPTION</b>
+    Builds with debug symbols and call counting, runs the program in this
+    terminal and records it with <b>xctrace</b> from a new <b>rex</b> pane, or in the
+    background outside rex. Quit the program normally to get the <b>xctop</b>
+    report with times and calls. CC, CFLAGS and LDLIBS are honoured.
+
+<b>FILES</b>
+    $TMPDIR/xcprof-<u>name</u>/
+        The trace, call counts and report of the last run of <u>name</u>, the
+        program or the first source file without .c. The report ends with
+        the full path
+
+<b>OPTIONS</b>
+    <b>-h</b>             Show this help message
+
+    <b>-m</b> <u>program</u>     Rebuild with <b>make -B</b> in this folder and run <u>program</u>.
+                   It stays instrumented until the next <b>make -B</b>
+
+    <u>file.c</u>         Sources to compile into one program
+
+    [<u>args</u>]         Arguments for the program
+
+<b>EXAMPLES</b>
+    Profile a small program
+
+        xcprof test.c util.c -- input.txt
+
+    Profile a program built by a Makefile
+
+        xcprof -m ./nnn ~/Code
+</pre>
+
+## [xctop](https://github.com/amazebb/scripts/blob/master/bin/xctop)
+
+<pre>
+<b>NAME</b>
+    <b>xctop</b> - List the top functions of an Instruments Time Profiler trace
+
+<b>SYNOPSIS</b>
+    <b>xctop [-h] [-t] [-n count] [-c profile]</b> <u>trace</u>
+
+<b>DESCRIPTION</b>
+    Prints <b>self</b> time (in the function itself) and <b>total</b> time (with what
+    it calls) per function. The source line with the most self time follows
+    when the program has debug symbols.
+
+<b>OPTIONS</b>
+    <b>-h</b>             Show this help message
+
+    <b>-t</b>             Sort by total time <i>(default: self time)</i>
+
+    <b>-n</b> <u>count</u>       Number of functions <i>(default: all)</i>
+
+    <b>-c</b> <u>profile</u>     Add a calls column from a .profraw or .profdata of a
+                   program built with <b>-fprofile-instr-generate</b>
+
+    <u>trace</u>          A .trace from <b>xctrace record</b>, or its time-profile XML export
+
+<b>EXAMPLES</b>
+    Read the result in Neovim
+
+        xctop cpu.trace | nvim -
 </pre>
 

@@ -1355,12 +1355,13 @@
     <b>xctop</b> - List the top functions of an Instruments Time Profiler trace
 
 <b>SYNOPSIS</b>
-    <b>xctop [-h] [-t] [-n count] [-c profile]</b> <u>trace</u>
+    <b>xctop [-h] [-t] [-n count]</b> <u>trace|folder</u>
 
 <b>DESCRIPTION</b>
     Prints <b>self</b> time (in the function itself) and <b>total</b> time (with what
     it calls) per function. The source line with the most self time follows
-    when the program has debug symbols.
+    when the program has debug symbols. A calls column is added when there are
+    call counts, the .profraw in the folder or the one named like the trace.
 
 <b>OPTIONS</b>
     <b>-h</b>             Show this help message
@@ -1369,14 +1370,17 @@
 
     <b>-n</b> <u>count</u>       Number of functions <i>(default: all)</i>
 
-    <b>-c</b> <u>profile</u>     Add a calls column from a .profraw or .profdata of a
-                   program built with <b>-fprofile-instr-generate</b>
-
     <u>trace</u>          A .trace from <b>xctrace record</b>, or its time-profile XML export
+
+    <u>folder</u>         A <b>xcprof</b> folder, for its trace and call counts
 
 <b>EXAMPLES</b>
     Read the result in Neovim
 
         xctop cpu.trace | nvim -
+
+    Read the last <b>xcprof</b> run of nnn
+
+        xctop $TMPDIR/xcprof-nnn
 </pre>
 

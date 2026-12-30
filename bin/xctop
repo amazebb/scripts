@@ -10,12 +10,13 @@ $(B NAME)
     $(B xctop) - List the top functions of an Instruments Time Profiler trace
 
 $(B SYNOPSIS)
-    $(B "xctop [-h] [-t] [-n count] [-c profile]") $(U trace)
+    $(B "xctop [-h] [-t] [-n count]") $(U trace|folder)
 
 $(B DESCRIPTION)
     Prints $(B self) time (in the function itself) and $(B total) time (with what
     it calls) per function. The source line with the most self time follows
-    when the program has debug symbols.
+    when the program has debug symbols. A calls column is added when there are
+    call counts, the .profraw in the folder or the one named like the trace.
 
 $(B OPTIONS)
     $(B -h)             Show this help message
@@ -24,20 +25,23 @@ $(B OPTIONS)
 
     $(B -n) $(U count)       Number of functions $(I '(default: all)')
 
-    $(B -c) $(U profile)     Add a calls column from a .profraw or .profdata of a
-                   program built with $(B -fprofile-instr-generate)
-
     $(U trace)          A .trace from $(B xctrace record), or its time-profile XML export
+
+    $(U folder)         A $(B xcprof) folder, for its trace and call counts
 
 $(B EXAMPLES)
     Read the result in Neovim
 
         xctop cpu.trace | nvim -
 
+    Read the last $(B xcprof) run of nnn
+
+        xctop \$TMPDIR/xcprof-nnn
+
 EOF
 }
 
-sort=self count=0 profile=
+sort=self count=0
 while (($#)); do
     case $1 in
     -h)
@@ -47,10 +51,6 @@ while (($#)); do
     -t) sort=total ;;
     -n)
         count=$(argval "$@") || exit 1
-        shift
-        ;;
-    -c)
-        profile=$(argval "$@") || exit 1
         shift
         ;;
     --)
@@ -63,23 +63,29 @@ while (($#)); do
     shift
 done
 noargs $#
+input=${1%/}
+if [[ -d $input && $input != *.trace ]]; then
+    # an xcprof folder: xcprof-NAME holds NAME.trace and NAME.profraw
+    name=${input##*/}
+    input=$input/${name#xcprof-}.trace
+fi
 [[ $count =~ ^[0-9]+$ ]] || warn "Not a count: $count"
-[[ -e $1 ]] || warn "No such trace: $1"
+[[ -e $input ]] || warn "No such trace: $input"
 
-[[ -z $profile || -f $profile ]] || warn "No such profile: $profile"
+profile=${input%.trace}.profraw
 
 tmp=$(mktemp -d) || exit
 trap 'rm -rf "$tmp"' EXIT
 
-xml=$1
-if [[ -d $1 ]]; then
+xml=$input
+if [[ -d $input ]]; then
     xml=$tmp/time-profile.xml
-    xctrace export --input "$1" --output "$xml" \
-        --xpath '/trace-toc/run/data/table[@schema="time-profile"]' >/dev/null || warn "Export failed: $1"
+    xctrace export --input "$input" --output "$xml" \
+        --xpath '/trace-toc/run/data/table[@schema="time-profile"]' >/dev/null || warn "Export failed: $input"
 fi
 
 calls=()
-if [[ -n $profile ]]; then
+if [[ -s $profile ]]; then
     { xcrun llvm-profdata merge -o "$tmp/calls.profdata" "$profile" &&
         xcrun llvm-profdata show --all-functions "$tmp/calls.profdata" >"$tmp/calls.txt"; } ||
         warn "Cannot read profile: $profile"

@@ -47,30 +47,30 @@ xcprof test.c util.c -- input.txt
 - The Makefile build keeps `-Os`, the same as `make deploy`. It is not stripped.
 - Call counting adds some overhead. Trust the ranking more than the exact milliseconds.
 
-`xctop` lists the functions of a trace you already have.
+`xctop` lists the functions of a trace you already have. Give it the folder of an `xcprof` run and it finds the trace and call counts itself. After `xcprof -m ./nnn`, these run as they are.
 
 Sorted by self time.
 
 ```sh
-xctop cpu.trace
+xctop $TMPDIR/xcprof-nnn
 ```
 
 The top 20 by total time.
 
 ```sh
-xctop -t -n 20 cpu.trace
-```
-
-With a calls column.
-
-```sh
-xctop -c cpu.profraw cpu.trace
+xctop -t -n 20 $TMPDIR/xcprof-nnn
 ```
 
 Read it in Neovim.
 
 ```sh
-xctop cpu.trace | nvim -
+xctop $TMPDIR/xcprof-nnn | nvim -
+```
+
+For a trace you recorded yourself, give the `.trace`. A `.profraw` of the same name, here `cpu.profraw`, adds the calls column.
+
+```sh
+xctop cpu.trace
 ```
 
 - **self** is time in the function itself. **total** includes what it calls.

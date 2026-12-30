@@ -133,9 +133,7 @@ for ((i = 0; i < 600; i++)); do
 done
 [[ -d $dir/$name.trace ]] || warn "Nothing recorded, see $dir/record.log"
 
-counts=()
-[[ -s $dir/$name.profraw ]] && counts=(-c "$dir/$name.profraw")
-"$here/xctop" ${counts[@]+"${counts[@]}"} "$dir/$name.trace" >"$dir/report.txt" || exit
+"$here/xctop" "$dir" >"$dir/report.txt" || exit
 printf '\nFiles in %s\n' "$dir" >>"$dir/report.txt"
 if [[ -t 1 ]] && command -v bat >/dev/null; then
     bat --paging=always "$dir/report.txt"

@@ -1,10 +1,11 @@
-"""The report of xctop: top functions from a time-profile XML export. Args: xml self|total count [llvm-profdata text]"""
+"""The report of xctop: top functions from a time-profile XML export. Args: xml self|total count table|quickfix [llvm-profdata text]"""
 
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
 
 path, order, count = sys.argv[1], sys.argv[2], int(sys.argv[3])
+quickfix = sys.argv[4] == "quickfix"
 root = ET.parse(path).getroot()
 
 # an element is written once with an id, later ones only refer to it
@@ -15,7 +16,14 @@ def real(e):
     return ids[e.get("ref")] if e is not None and e.get("ref") else e
 
 
-self_time, total_time, lines, library = Counter(), Counter(), {}, {}
+def count_line(table, frame, weight):
+    source = real(frame.find("source"))
+    if source is not None:
+        where = f'{real(source.find("path")).text}:{source.get("line")}'
+        table.setdefault(frame.get("name"), Counter())[where] += weight
+
+
+self_time, total_time, lines, call_lines, library = Counter(), Counter(), {}, {}, {}
 samples = 0
 for row in root.iter("row"):
     weight = int(real(row.find("weight")).text)
@@ -30,20 +38,18 @@ for row in root.iter("row"):
     samples += weight
     leaf = frames[0]
     self_time[leaf.get("name")] += weight
-    source = real(leaf.find("source"))
-    if source is not None:
-        where = f'{real(source.find("path")).text}:{source.get("line")}'
-        lines.setdefault(leaf.get("name"), Counter())[where] += weight
     for f in frames:
         binary = real(f.find("binary"))
         library[f.get("name")] = "" if binary is None else binary.get("name")
+    count_line(lines, leaf, weight)
     # once per sample, so recursion is not counted twice
-    for name in {f.get("name") for f in frames}:
+    for name, f in {f.get("name"): f for f in frames}.items():
         total_time[name] += weight
+        count_line(call_lines, f, weight)
 
 calls = Counter()
-if len(sys.argv) > 4:
-    with open(sys.argv[4]) as text:
+if len(sys.argv) > 5:
+    with open(sys.argv[5]) as text:
         for line in text:
             if line.startswith("  ") and line[2] != " ":
                 # a static function is written as file.c:name
@@ -59,12 +65,22 @@ if len(sys.argv) > 4:
 if not samples:
     sys.exit("xctop: no samples in the trace")
 
-print(f"{samples / 1e6:.0f} ms sampled, sorted by {order} time\n")
-print(f'{"self ms":>9} {"self":>6} {"total ms":>9} {"total":>6}{"      calls" if calls else ""}  function (library)')
+if not quickfix:
+    print(f"{samples / 1e6:.0f} ms sampled, sorted by {order} time\n")
+    print(f'{"self ms":>9} {"self":>6} {"total ms":>9} {"total":>6}{"      calls" if calls else ""}  function (library)')
 ranked = self_time if order == "self" else total_time
+if quickfix:
+    # without self samples, jump to the line making the slow call
+    lines = call_lines | lines
+    ranked = Counter({name: ranked[name] for name in lines})
 for name, _ in ranked.most_common(count or None):
     s, t = self_time[name], total_time[name]
-    where = f"  {lines[name].most_common(1)[0][0]}" if name in lines else ""
+    where = lines[name].most_common(1)[0][0] if name in lines else ""
+    if quickfix:
+        n = f", {calls[name]} calls" if name in calls else ""
+        print(f"{where}: {name}  self {s / 1e6:.0f} ms {s / samples:.1%}, total {t / 1e6:.0f} ms {t / samples:.1%}{n}")
+        continue
+    where = where and f"  {where}"
     n = f"{calls.get(name, ''):>11}" if calls else ""
     lib = f" ({library[name]})" if library[name] else ""
     print(f"{s / 1e6:9.0f} {s / samples:6.1%} {t / 1e6:9.0f} {t / samples:6.1%}{n}  {name}{lib}{where}")

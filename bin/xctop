@@ -10,7 +10,7 @@ $(B NAME)
     $(B xctop) - List the top functions of an Instruments Time Profiler trace
 
 $(B SYNOPSIS)
-    $(B "xctop [-h] [-i] [-t] [-n count]") $(U trace|folder)
+    $(B "xctop [-h] [-i] [-q] [-t] [-n count]") $(U trace|folder)
 
 $(B DESCRIPTION)
     Prints $(B self) time (in the function itself) and $(B total) time (with what
@@ -22,6 +22,10 @@ $(B OPTIONS)
     $(B -h)             Show this help message
 
     $(B -i)             Open the trace in Instruments instead of listing
+
+    $(B -q)             Open a Neovim quickfix list of the functions that have a
+                   source line, to jump to each one. The line is where its
+                   own code spent most time, or else its slowest call
 
     $(B -t)             Sort by total time $(I '(default: self time)')
 
@@ -44,10 +48,14 @@ $(B EXAMPLES)
 
         xctop -i \$TMPDIR/xcprof-nnn
 
+    Jump from the last run to the source
+
+        xctop -q \$TMPDIR/xcprof-nnn
+
 EOF
 }
 
-sort=self count=0 instruments=
+sort=self count=0 instruments='' format=table
 while (($#)); do
     case $1 in
     -h)
@@ -55,6 +63,7 @@ while (($#)); do
         exit 0
         ;;
     -i) instruments=1 ;;
+    -q) format=quickfix ;;
     -t) sort=total ;;
     -n)
         count=$(argval "$@") || exit 1
@@ -104,4 +113,14 @@ if [[ -s $profile ]]; then
     calls=("$tmp/calls.txt")
 fi
 
-python3 -I "${0%/*}/_xctop.py" "$xml" "$sort" "$count" ${calls[@]+"${calls[@]}"}
+report() {
+    python3 -I "${0%/*}/_xctop.py" "$xml" "$sort" "$count" "$format" ${calls[@]+"${calls[@]}"}
+}
+
+if [[ $format == table ]]; then
+    report
+else
+    report >"$tmp/quickfix" || exit
+    [[ -s $tmp/quickfix ]] || warn "No source lines, build with -g: $input"
+    nvim -q "$tmp/quickfix" -c copen
+fi

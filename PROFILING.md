@@ -73,6 +73,12 @@ Open the same run in Instruments, for the call tree and timeline. Section 1 has 
 xctop -i $TMPDIR/xcprof-nnn
 ```
 
+Or jump to the source from a Neovim quickfix list. Each entry is the line where that function spent the most time, or else the line making its slowest call.
+
+```sh
+xctop -q $TMPDIR/xcprof-nnn
+```
+
 For a trace you recorded yourself, such as `cpu.trace` from section 1, name only the trace. If `cpu.profraw` sits next to it, `xctop` picks it up and adds the calls column. Without that file you get times only. The two match only if they come from the same run of nnn.
 
 ```sh

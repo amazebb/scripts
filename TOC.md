@@ -1355,7 +1355,7 @@
     <b>xctop</b> - List the top functions of an Instruments Time Profiler trace
 
 <b>SYNOPSIS</b>
-    <b>xctop [-h] [-i] [-t] [-n count]</b> <u>trace|folder</u>
+    <b>xctop [-h] [-i] [-q] [-t] [-n count]</b> <u>trace|folder</u>
 
 <b>DESCRIPTION</b>
     Prints <b>self</b> time (in the function itself) and <b>total</b> time (with what
@@ -1367,6 +1367,10 @@
     <b>-h</b>             Show this help message
 
     <b>-i</b>             Open the trace in Instruments instead of listing
+
+    <b>-q</b>             Open a Neovim quickfix list of the functions that have a
+                   source line, to jump to each one. The line is where its
+                   own code spent most time, or else its slowest call
 
     <b>-t</b>             Sort by total time <i>(default: self time)</i>
 
@@ -1388,5 +1392,9 @@
     Look at the same run in Instruments
 
         xctop -i $TMPDIR/xcprof-nnn
+
+    Jump from the last run to the source
+
+        xctop -q $TMPDIR/xcprof-nnn
 </pre>
 

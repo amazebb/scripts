@@ -10,7 +10,7 @@ $(B NAME)
     $(B xctop) - List the top functions of an Instruments Time Profiler trace
 
 $(B SYNOPSIS)
-    $(B "xctop [-h] [-t] [-n count]") $(U trace|folder)
+    $(B "xctop [-h] [-i] [-t] [-n count]") $(U trace|folder)
 
 $(B DESCRIPTION)
     Prints $(B self) time (in the function itself) and $(B total) time (with what
@@ -20,6 +20,8 @@ $(B DESCRIPTION)
 
 $(B OPTIONS)
     $(B -h)             Show this help message
+
+    $(B -i)             Open the trace in Instruments instead of listing
 
     $(B -t)             Sort by total time $(I '(default: self time)')
 
@@ -38,16 +40,21 @@ $(B EXAMPLES)
 
         xctop \$TMPDIR/xcprof-nnn
 
+    Look at the same run in Instruments
+
+        xctop -i \$TMPDIR/xcprof-nnn
+
 EOF
 }
 
-sort=self count=0
+sort=self count=0 instruments=
 while (($#)); do
     case $1 in
     -h)
         usage
         exit 0
         ;;
+    -i) instruments=1 ;;
     -t) sort=total ;;
     -n)
         count=$(argval "$@") || exit 1
@@ -71,6 +78,11 @@ if [[ -d $input && $input != *.trace ]]; then
 fi
 [[ $count =~ ^[0-9]+$ ]] || warn "Not a count: $count"
 [[ -e $input ]] || warn "No such trace: $input"
+
+if [[ $instruments ]]; then
+    [[ -d $input ]] || warn "Not a .trace: $input"
+    exec open "$input"
+fi
 
 profile=${input%.trace}.profraw
 

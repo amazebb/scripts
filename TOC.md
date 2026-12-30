@@ -1355,7 +1355,7 @@
     <b>xctop</b> - List the top functions of an Instruments Time Profiler trace
 
 <b>SYNOPSIS</b>
-    <b>xctop [-h] [-t] [-n count]</b> <u>trace|folder</u>
+    <b>xctop [-h] [-i] [-t] [-n count]</b> <u>trace|folder</u>
 
 <b>DESCRIPTION</b>
     Prints <b>self</b> time (in the function itself) and <b>total</b> time (with what
@@ -1365,6 +1365,8 @@
 
 <b>OPTIONS</b>
     <b>-h</b>             Show this help message
+
+    <b>-i</b>             Open the trace in Instruments instead of listing
 
     <b>-t</b>             Sort by total time <i>(default: self time)</i>
 
@@ -1382,5 +1384,9 @@
     Read the last <b>xcprof</b> run of nnn
 
         xctop $TMPDIR/xcprof-nnn
+
+    Look at the same run in Instruments
+
+        xctop -i $TMPDIR/xcprof-nnn
 </pre>
 

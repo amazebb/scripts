@@ -67,6 +67,12 @@ Read it in Neovim.
 xctop $TMPDIR/xcprof-nnn | nvim -
 ```
 
+Open the same run in Instruments, for the call tree and timeline. Section 1 has tips on reading it. This trace has times only. Keep using `xctop` for call counts, or on M4 or later record them as in [Call counts](#call-counts).
+
+```sh
+xctop -i $TMPDIR/xcprof-nnn
+```
+
 For a trace you recorded yourself, such as `cpu.trace` from section 1, name only the trace. If `cpu.profraw` sits next to it, `xctop` picks it up and adds the calls column. Without that file you get times only. The two match only if they come from the same run of nnn.
 
 ```sh

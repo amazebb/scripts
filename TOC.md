@@ -1369,8 +1369,9 @@
     <b>-i</b>             Open the trace in Instruments instead of listing
 
     <b>-q</b>             Open a Neovim quickfix list of the functions that have a
-                   source line, to jump to each one. The line is where its
-                   own code spent most time, or else its slowest call
+                   source line, by total time, to jump to each one. The line
+                   is where its own code spent most time, or else its
+                   slowest call
 
     <b>-t</b>             Sort by total time <i>(default: self time)</i>
 

@@ -24,8 +24,9 @@ $(B OPTIONS)
     $(B -i)             Open the trace in Instruments instead of listing
 
     $(B -q)             Open a Neovim quickfix list of the functions that have a
-                   source line, to jump to each one. The line is where its
-                   own code spent most time, or else its slowest call
+                   source line, by total time, to jump to each one. The line
+                   is where its own code spent most time, or else its
+                   slowest call
 
     $(B -t)             Sort by total time $(I '(default: self time)')
 
@@ -63,7 +64,7 @@ while (($#)); do
         exit 0
         ;;
     -i) instruments=1 ;;
-    -q) format=quickfix ;;
+    -q) format=quickfix sort=total ;;
     -t) sort=total ;;
     -n)
         count=$(argval "$@") || exit 1
@@ -122,5 +123,10 @@ if [[ $format == table ]]; then
 else
     report >"$tmp/quickfix" || exit
     [[ -s $tmp/quickfix ]] || warn "No source lines, build with -g: $input"
-    nvim -q "$tmp/quickfix" -c copen
+    # show only the aligned text, for this list and no later one
+    nvim -c "silent cfile $tmp/quickfix" -c 'lua vim.fn.setqflist({}, "r", { quickfixtextfunc = function(info)
+        local items, shown = vim.fn.getqflist({ id = info.id, items = 0 }).items, {}
+        for i = info.start_idx, info.end_idx do shown[#shown + 1] = items[i].text end
+        return shown
+    end })' -c copen
 fi

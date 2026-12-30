@@ -73,7 +73,7 @@ Open the same run in Instruments, for the call tree and timeline. Section 1 has 
 xctop -i $TMPDIR/xcprof-nnn
 ```
 
-Or jump to the source from a Neovim quickfix list. Each entry is the line where that function spent the most time, or else the line making its slowest call.
+Or jump to the source from a Neovim quickfix list. The list is sorted by total time. Each entry is the line where that function spent the most time, or else the line making its slowest call.
 
 ```sh
 xctop -q $TMPDIR/xcprof-nnn

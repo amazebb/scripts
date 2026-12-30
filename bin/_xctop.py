@@ -1,5 +1,6 @@
 """The report of xctop: top functions from a time-profile XML export. Args: xml self|total count table|quickfix [llvm-profdata text]"""
 
+import os
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -77,8 +78,9 @@ for name, _ in ranked.most_common(count or None):
     s, t = self_time[name], total_time[name]
     where = lines[name].most_common(1)[0][0] if name in lines else ""
     if quickfix:
-        n = f", {calls[name]} calls" if name in calls else ""
-        print(f"{where}: {name}  self {s / 1e6:.0f} ms {s / samples:.1%}, total {t / 1e6:.0f} ms {t / samples:.1%}{n}")
+        n = f"  calls {calls.get(name, ''):>9}" if calls else ""
+        times = f"total {t / 1e6:6.0f} ms {t / samples:6.1%}  self {s / 1e6:6.0f} ms {s / samples:6.1%}"
+        print(f"{where}: {times}{n}  {name:24}  {os.path.basename(where)}")
         continue
     where = where and f"  {where}"
     n = f"{calls.get(name, ''):>11}" if calls else ""

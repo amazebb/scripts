@@ -105,6 +105,8 @@ if [[ $program ]]; then
     LLVM_PROFILE_FILE=$dir/build.profraw \
         CFLAGS="-g $count $CFLAGS" LDFLAGS="$count $LDFLAGS" make -B || warn "Build failed"
     [[ -x $program ]] || warn "No such program: $program"
+    # keep the source folder clean, names still come from the binary
+    [[ ! -d $program.dSYM ]] || mv "$program.dSYM" "$dir/"
 else
     program=$dir/$name
     # shellcheck disable=SC2086

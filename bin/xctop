@@ -10,7 +10,7 @@ $(B NAME)
     $(B xctop) - List the top functions of an Instruments Time Profiler trace
 
 $(B SYNOPSIS)
-    $(B "xctop [-h] [-i] [-q] [-t] [-n count]") $(U trace|folder)
+    $(B "xctop [-h] [-i] [-q] [-t] [-g format] [-n count]") $(U "trace|folder")
 
 $(B DESCRIPTION)
     Prints $(B self) time (in the function itself) and $(B total) time (with what
@@ -21,6 +21,9 @@ $(B DESCRIPTION)
 $(B OPTIONS)
     $(B -h)             Show this help message
 
+    $(B -g) $(U format)      Print who called whom as $(B text) (an indented call tree),
+                   $(B dot) (a Graphviz flowchart) or $(B json)
+
     $(B -i)             Open the trace in Instruments instead of listing
 
     $(B -q)             Open a Neovim quickfix list of the functions that have a
@@ -30,7 +33,8 @@ $(B OPTIONS)
 
     $(B -t)             Sort by total time $(I '(default: self time)')
 
-    $(B -n) $(U count)       Number of functions $(I '(default: all)')
+    $(B -n) $(U count)       Number of functions, with $(B -g) those with the most
+                   total time $(I '(default: all)')
 
     $(U trace)          A .trace from $(B xctrace record), or its time-profile XML export
 
@@ -53,6 +57,10 @@ $(B EXAMPLES)
 
         xctop -q \$TMPDIR/xcprof-nnn
 
+    Draw the calls of the last run as a flowchart
+
+        xctop -g dot -n 30 \$TMPDIR/xcprof-nnn | dot -Tsvg -o \$TMPDIR/calls.svg
+
 EOF
 }
 
@@ -66,6 +74,11 @@ while (($#)); do
     -i) instruments=1 ;;
     -q) format=quickfix sort=total ;;
     -t) sort=total ;;
+    -g)
+        format=$(argval "$@") || exit 1
+        [[ $format =~ ^(text|dot|json)$ ]] || warn "Not text, dot or json: $format"
+        shift
+        ;;
     -n)
         count=$(argval "$@") || exit 1
         shift
@@ -118,7 +131,7 @@ report() {
     python3 -I "${0%/*}/_xctop.py" "$xml" "$sort" "$count" "$format" ${calls[@]+"${calls[@]}"}
 }
 
-if [[ $format == table ]]; then
+if [[ $format != quickfix ]]; then
     report
 else
     report >"$tmp/quickfix" || exit

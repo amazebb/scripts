@@ -1355,7 +1355,7 @@
     <b>xctop</b> - List the top functions of an Instruments Time Profiler trace
 
 <b>SYNOPSIS</b>
-    <b>xctop [-h] [-i] [-q] [-t] [-n count]</b> <u>trace|folder</u>
+    <b>xctop [-h] [-i] [-q] [-t] [-g format] [-n count]</b> <u>trace|folder</u>
 
 <b>DESCRIPTION</b>
     Prints <b>self</b> time (in the function itself) and <b>total</b> time (with what
@@ -1366,6 +1366,9 @@
 <b>OPTIONS</b>
     <b>-h</b>             Show this help message
 
+    <b>-g</b> <u>format</u>      Print who called whom as <b>text</b> (an indented call tree),
+                   <b>dot</b> (a Graphviz flowchart) or <b>json</b>
+
     <b>-i</b>             Open the trace in Instruments instead of listing
 
     <b>-q</b>             Open a Neovim quickfix list of the functions that have a
@@ -1375,7 +1378,8 @@
 
     <b>-t</b>             Sort by total time <i>(default: self time)</i>
 
-    <b>-n</b> <u>count</u>       Number of functions <i>(default: all)</i>
+    <b>-n</b> <u>count</u>       Number of functions, with <b>-g</b> those with the most
+                   total time <i>(default: all)</i>
 
     <u>trace</u>          A .trace from <b>xctrace record</b>, or its time-profile XML export
 
@@ -1397,5 +1401,9 @@
     Jump from the last run to the source
 
         xctop -q $TMPDIR/xcprof-nnn
+
+    Draw the calls of the last run as a flowchart
+
+        xctop -g dot -n 30 $TMPDIR/xcprof-nnn | dot -Tsvg -o $TMPDIR/calls.svg
 </pre>
 

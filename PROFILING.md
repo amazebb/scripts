@@ -79,6 +79,24 @@ Or jump to the source from a Neovim quickfix list. The list is sorted by total t
 xctop -q $TMPDIR/xcprof-nnn
 ```
 
+To see who called whom, print the call tree. Functions are indented under their caller. The times come from samples, so very quick calls can be missing and the order of calls is not shown.
+
+```sh
+xctop -g text $TMPDIR/xcprof-nnn | nvim -
+```
+
+Draw the same as a flowchart with Graphviz (`brew install graphviz`). `-n` keeps only the functions with the most time, which makes the chart readable.
+
+```sh
+xctop -g dot -n 30 $TMPDIR/xcprof-nnn | dot -Tsvg -o $TMPDIR/calls.svg && open $TMPDIR/calls.svg
+```
+
+Or get the functions and who calls them as JSON, for other tools.
+
+```sh
+xctop -g json $TMPDIR/xcprof-nnn >$TMPDIR/calls.json
+```
+
 For a trace you recorded yourself, such as `cpu.trace` from section 1, name only the trace. If `cpu.profraw` sits next to it, `xctop` picks it up and adds the calls column. Without that file you get times only. The two match only if they come from the same run of nnn.
 
 ```sh

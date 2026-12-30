@@ -67,7 +67,7 @@ Read it in Neovim.
 xctop $TMPDIR/xcprof-nnn | nvim -
 ```
 
-For a trace you recorded yourself, give the `.trace`. A `.profraw` of the same name, here `cpu.profraw`, adds the calls column.
+For a trace you recorded yourself, such as `cpu.trace` from section 1, name only the trace. If `cpu.profraw` sits next to it, `xctop` picks it up and adds the calls column. Without that file you get times only. The two match only if they come from the same run of nnn.
 
 ```sh
 xctop cpu.trace

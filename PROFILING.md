@@ -305,6 +305,42 @@ detach
 quit
 ```
 
+#### From Neovim
+
+The same debugger with breakpoints and variables shown in the source. The setup is in the `nvim-config` repo and uses `nvim-dap` with Xcode's `lldb-dap`.
+
+Build for debugging as above and start `./nnn`. Then open the source in a second pane.
+
+```sh
+nvim src/nnn.c
+```
+
+`<Leader>` is Space. macOS uses `F11` for Show Desktop, so turn that off in System Settings, under Keyboard, Keyboard Shortcuts, then Mission Control.
+
+| Key | Does |
+| --- | --- |
+| `F5` | attach, then continue |
+| `<Leader>db` | set or clear a breakpoint |
+| `F10` / `F11` / `F12` | step over / into / out |
+| `<Leader>ds` | local variables |
+| `<Leader>df` | stack trace |
+| `<Leader>dr` | prompt for expressions |
+| `<Leader>dt` | end the session and stop nnn |
+
+##### Example: stop at the search in Neovim
+
+With `src/nnn.c` open, find the line where the search reads a folder.
+
+```vim
+/find_read(&f, "", &ff.fltr);
+```
+
+Press `<Leader>db` on that line, then `F5` and pick **Attach by name (newest)**, then type `nnn`. If you started another nnn after the debug build, pick **Attach to a process** instead. In nnn press `^K`. Neovim stops on the line, inside `find_below`.
+
+Press `F11` to step into `find_read`, then `<Leader>ds` to see its variables. `dir` is `""`, the folder you started the search in. `F10` steps over one line and `F5` lets nnn run on.
+
+To leave nnn running, quit Neovim with `:qa!` instead of using `<Leader>dt`.
+
 ### After a crash
 
 macOS writes a report to `~/Library/Logs/DiagnosticReports/`, named `nnn-<date>.ips`. It shows where nnn died, without you having to reproduce it. List them, newest first.

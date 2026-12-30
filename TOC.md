@@ -1316,13 +1316,17 @@
     Builds with debug symbols and call counting, runs the program in this
     terminal and records it with <b>xctrace</b> from a new <b>rex</b> pane, or in the
     background outside rex. Quit the program normally to get the <b>xctop</b>
-    report with times and calls. CC, CFLAGS and LDLIBS are honoured.
+    report with times and calls, shown in <b>bat</b> if installed, else in your
+    pager. CC, CFLAGS and LDLIBS are honoured.
+
+    <b>xctrace</b> counts calls only with its Processor Trace template, which
+    needs an M4 or later. To get both on older Macs, the times come from Time
+    Profiler and the counts from the instrumented build.
 
 <b>FILES</b>
     $TMPDIR/xcprof-<u>name</u>/
         The trace, call counts and report of the last run of <u>name</u>, the
-        program or the first source file without .c. The report ends with
-        the full path
+        program or the first source file without .c extension.
 
 <b>OPTIONS</b>
     <b>-h</b>             Show this help message

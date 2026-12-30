@@ -17,7 +17,12 @@ $(B DESCRIPTION)
     Builds with debug symbols and call counting, runs the program in this
     terminal and records it with $(B xctrace) from a new $(B rex) pane, or in the
     background outside rex. Quit the program normally to get the $(B xctop)
-    report with times and calls. CC, CFLAGS and LDLIBS are honoured.
+    report with times and calls, shown in $(B bat) if installed, else in your
+    pager. CC, CFLAGS and LDLIBS are honoured.
+
+    $(B xctrace) counts calls only with its Processor Trace template, which
+    needs an M4 or later. To get both on older Macs, the times come from Time
+    Profiler and the counts from the instrumented build.
 
 $(B FILES)
     \$TMPDIR/xcprof-$(U name)/
@@ -96,7 +101,9 @@ cc -dynamiclib -o "$dir/gate.dylib" "$here/_xcgate.c" || warn "Cannot build the 
 
 if [[ $program ]]; then
     [[ $program = */* ]] || program=./$program
-    CFLAGS="-g $count $CFLAGS" LDFLAGS="$count $LDFLAGS" make -B || warn "Build failed"
+    # a tool the build runs is counted too, keep its profile out of this folder
+    LLVM_PROFILE_FILE=$dir/build.profraw \
+        CFLAGS="-g $count $CFLAGS" LDFLAGS="$count $LDFLAGS" make -B || warn "Build failed"
     [[ -x $program ]] || warn "No such program: $program"
 else
     program=$dir/$name
@@ -130,7 +137,9 @@ counts=()
 [[ -s $dir/$name.profraw ]] && counts=(-c "$dir/$name.profraw")
 "$here/xctop" ${counts[@]+"${counts[@]}"} "$dir/$name.trace" >"$dir/report.txt" || exit
 printf '\nFiles in %s\n' "$dir" >>"$dir/report.txt"
-if [[ -t 1 ]]; then
+if [[ -t 1 ]] && command -v bat >/dev/null; then
+    bat --paging=always "$dir/report.txt"
+elif [[ -t 1 ]]; then
     ${PAGER:-less} "$dir/report.txt"
 else
     cat "$dir/report.txt"

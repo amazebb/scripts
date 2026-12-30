@@ -7,12 +7,15 @@ while [[ ! -s $dir/pid ]]; do
     sleep 0.1
 done
 
+# ^C stops xctrace, which still has to save the trace: stay alive for it
+trap : INT
+
 note=xcprof.$$
 (notifyutil -1 "$note" >/dev/null && touch "$dir/go") &
 waiter=$!
 
 xctrace record --template 'Time Profiler' --output "$dir/$name.trace" \
-    --notify-tracing-started "$note" --attach "$(<"$dir/pid")" 2>&1 | tee "$dir/record.log"
+    --notify-tracing-started "$note" --attach "$(<"$dir/pid")" 2>&1 | tee -i "$dir/record.log"
 
 # let the program run if the recording never started
 kill "$waiter" 2>/dev/null

@@ -8,11 +8,12 @@ Run the commands from the project's root. For the raw tools, start `./nnn` in on
 
 - [Quick way with xcprof and xctop](#quick-way-with-xcprof-and-xctop)
 - [1. Time Profiler](#1-time-profiler-where-cpu-time-goes)
+  - [Call counts](#call-counts)
 - [2. Leaks and Allocations](#2-leaks-and-allocations-memory)
 - [3. System Trace](#3-system-trace-waiting)
-- [Crashes and logic bugs](#crashes-and-logic-bugs)
+- [4. Crashes and logic bugs](#4-crashes-and-logic-bugs)
   - [Sanitizers](#sanitizers-bad-memory-access-undefined-behaviour)
-  - [lldb](#lldb)
+  - [Debugging with lldb](#debugging-with-lldb)
   - [After a crash](#after-a-crash)
 
 ## Quick way with xcprof and xctop
@@ -20,6 +21,8 @@ Run the commands from the project's root. For the raw tools, start `./nnn` in on
 Both are scripts from the personal scripts repo. They use the Time Profiler described in section 1.
 
 `xcprof` builds with debug symbols and call counting, runs the program in this pane and records it from a new Rex pane. Quit the program normally to get the report.
+
+`xctrace` counts calls only with its Processor Trace template, which needs an M4 or later. To get both times and counts on older Macs, `xcprof` does the extra work of taking the times from Time Profiler and the counts from an instrumented build.
 
 For a Makefile project, run it from the project folder.
 
@@ -75,6 +78,17 @@ xctop cpu.trace | nvim -
 
 ## 1. Time Profiler (where CPU time goes)
 
+Build a fresh `./nnn` with source lines, then start it.
+
+```sh
+CFLAGS=-g make -B
+```
+
+- The Makefile adds its own flags to `CFLAGS`, including `-Os`, which optimizes for size. So this is the same optimization level as `make deploy`.
+- `-g` adds debug info, which maps the program back to source lines. It does not change how fast the code runs.
+
+Record from a second pane.
+
 ```sh
 xctrace record --template 'Time Profiler' --output cpu.trace --attach $(pgrep -n -x nnn)
 ```
@@ -99,10 +113,61 @@ Reading it, in the Call Tree at the bottom:
 
 - **Weight** includes what a function calls. **Self Weight** is the function alone.
 - It only samples running code. Time spent waiting does not show (use System Trace).
-- For source lines, build with `make -B CFLAGS_OPTIMIZATION='-Os -g'`.
 - A trace is never overwritten. Delete it or pick a new name.
 
+### Call counts
+
+#### M4 or later
+
+`xctrace` can record every function call with the Processor Trace template. It needs macOS 15.4 or later. These steps are untested, as they were written on an M1 Pro.
+
+Turn on Processor Trace in System Settings, under Privacy & Security, then Developer Tools. Start `./nnn`, then record from a second pane.
+
+```sh
+xctrace record --template 'Processor Trace' --output calls.trace --attach $(pgrep -n -x nnn)
+```
+
+Use nnn briefly, then press `^C` in the recording pane. Open the trace and look for the function call counts in the detail pane.
+
+```sh
+open calls.trace
+```
+
+- If attaching is refused, sign the binary as shown under Leaks and Allocations.
+
+#### Before M4
+
+Build with counting.
+
+```sh
+CFLAGS=-fprofile-instr-generate LDFLAGS=-fprofile-instr-generate make -B
+```
+
+Run it, then use nnn and quit with `q`, which writes the counts.
+
+```sh
+LLVM_PROFILE_FILE=$PWD/cpu.profraw ./nnn
+```
+
+Read the counts.
+
+```sh
+xcrun llvm-profdata merge -o cpu.profdata cpu.profraw
+xcrun llvm-profdata show --all-functions cpu.profdata
+```
+
+- `$PWD` matters. nnn changes folder as you browse, so a relative path writes the counts wherever you quit, and leaves an empty file where you started.
+- An empty `cpu.profraw` otherwise means nnn did not exit normally, for example its pane was closed.
+- System library functions are not counted.
+- `./nnn` in the repo keeps the counting until you rebuild it with `make -B`. The nnn installed by `make deploy` is not affected.
+
 ## 2. Leaks and Allocations (memory)
+
+Build a fresh `./nnn` first.
+
+```sh
+make -B
+```
 
 Quickest check, no Instruments. It reports when nnn quits.
 
@@ -110,7 +175,19 @@ Quickest check, no Instruments. It reports when nnn quits.
 MallocStackLogging=1 leaks --atExit -- ./nnn
 ```
 
-In Instruments:
+In Instruments, macOS only lets it read a program signed for debugging. Without that, recording fails with `Unable to acquire required task port`. Make the permission file once.
+
+```sh
+/usr/libexec/PlistBuddy -c 'Add :com.apple.security.get-task-allow bool true' /tmp/debug.plist
+```
+
+Sign `./nnn` after each build, including the one above, then start it.
+
+```sh
+codesign -s - -f --entitlements /tmp/debug.plist ./nnn
+```
+
+Record from a second pane.
 
 ```sh
 xctrace record --template 'Leaks' --output leaks.trace --attach $(pgrep -n -x nnn)
@@ -122,7 +199,7 @@ Use nnn, then press `^C` in the recording pane. Open the trace.
 open leaks.trace
 ```
 
-For **Allocations**, open Instruments, choose the template and pick the running nnn as the target.
+The Leaks template records **Allocations** too. Click that row in the timeline to see it.
 
 | Tip | How |
 | --- | --- |
@@ -141,7 +218,7 @@ open sys.trace
 - Keep recordings to a few seconds, as they get large.
 - Look at **System Calls** for counts and durations.
 
-## Crashes and logic bugs
+## 4. Crashes and logic bugs
 
 Instruments is not the tool here.
 
@@ -149,13 +226,16 @@ Instruments is not the tool here.
 
 ```sh
 make -B CFLAGS_OPTIMIZATION='-O1 -g -fsanitize=address,undefined' LDFLAGS='-fsanitize=address,undefined'
-ASAN_OPTIONS=log_path=asan UBSAN_OPTIONS=log_path=ubsan:print_stacktrace=1 ./nnn
+ASAN_OPTIONS=log_path=$PWD/san UBSAN_OPTIONS=log_path=$PWD/san:print_stacktrace=1 ./nnn
 ```
 
-- The report goes to `asan.<pid>` or `ubsan.<pid>`, so curses does not garble it.
-- When done, run plain `make -B` to get a normal `./nnn` without the sanitizers. This only affects the copy in the repo folder, not the installed one. A plain `make` won't rebuild it, as no source file changed.
+- `-O1` replaces the usual `-Os`. It is light enough that the stack in a report still follows your code, and fast enough to use nnn. `-g` adds the line numbers.
+- Reports go to `san.<pid>` in the repo, so curses does not garble them. `$PWD` keeps them there as nnn changes folder.
+- No file means nothing was found in what you did.
+- To read one, `cat san.*`. The `ERROR` or `runtime error` line says what went wrong. The first line of the stack that names `nnn.c` is where to look.
+- `./nnn` in the repo keeps the sanitizers until you rebuild it with `make -B`. The nnn installed by `make deploy` is not affected. A plain `make` won't rebuild it, as no source file changed.
 
-### lldb
+### Debugging with lldb
 
 ```sh
 make -B CFLAGS_OPTIMIZATION='-O0 -g'
@@ -179,6 +259,60 @@ lldb -p $(pgrep -n -x nnn)
 | `watchpoint set variable ndents` | stop when it changes |
 | `detach` | leave nnn running |
 
+#### Example: what the search does when you type
+
+With the debug build running and `lldb` attached, set a breakpoint and let nnn run.
+
+```
+b find_filter_set
+c
+```
+
+In nnn, press `^K` and type `r`. It freezes at the breakpoint. Show the text it was given and how it got there.
+
+```
+p query
+bt
+```
+
+`p query` prints `"r"`.
+
+`bt` lists the calls, newest first, `find_filter_set`, `find_below`, `browse`, `main`, each with its line.
+
+Run to the end of the function, then see how many entries matched.
+
+```
+finish
+p f.nhits
+```
+
+Leave nnn running and quit `lldb`.
+
+```
+detach
+quit
+```
+
 ### After a crash
 
-Crash reports are in `~/Library/Logs/DiagnosticReports/`.
+macOS writes a report to `~/Library/Logs/DiagnosticReports/`, named `nnn-<date>.ips`. It shows where nnn died, without you having to reproduce it. List them, newest first.
+
+```sh
+ls -t ~/Library/Logs/DiagnosticReports/nnn-*.ips
+```
+
+Open the newest in Console, which formats it.
+
+```sh
+open "$(ls -t ~/Library/Logs/DiagnosticReports/nnn-*.ips | head -1)"
+```
+
+Or print only the stack of the thread that crashed, with source lines where the report has them.
+
+```sh
+sed 1d "$(ls -t ~/Library/Logs/DiagnosticReports/nnn-*.ips | head -1)" | jq -r '.threads[.faultingThread].frames[] | "\(.symbol) \(.sourceFile // "") \(.sourceLine // "")"'
+```
+
+- The first line that is nnn's own function is where to look.
+- The file is JSON, so `nvim` opens it too.
+- To look closer, set a breakpoint on that function in `lldb` and repeat what you did.
